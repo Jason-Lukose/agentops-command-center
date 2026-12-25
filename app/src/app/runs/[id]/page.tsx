@@ -24,12 +24,12 @@ export default function RunTracePage() {
         const run = (latest as RunDetail | undefined)?.run;
         return run && !TERMINAL.has(run.status) ? 2000 : 0;
       },
-    }
+    },
   );
 
   const { data: workflowData } = useSWR<{ workflow: Workflow }>(
     data?.run.workflowId ? `/api/workflows/${data.run.workflowId}` : null,
-    fetcher
+    fetcher,
   );
 
   if (isLoading) {
@@ -56,7 +56,7 @@ export default function RunTracePage() {
 
   const orderedSteps = [...data.steps].sort((a, b) => a.position - b.position);
   const stepDefsById = new Map(
-    (workflowData?.workflow.steps ?? []).map((s) => [s.id, { type: s.type, name: s.name }])
+    (workflowData?.workflow.steps ?? []).map((s) => [s.id, { type: s.type, name: s.name }]),
   );
 
   return (
@@ -66,9 +66,7 @@ export default function RunTracePage() {
       <section>
         <h2 className="mb-4 text-base font-semibold">Trace</h2>
         {orderedSteps.length === 0 ? (
-          <p className="text-sm text-[var(--color-foreground-muted)]">
-            No steps have started yet.
-          </p>
+          <p className="text-sm text-[var(--color-foreground-muted)]">No steps have started yet.</p>
         ) : (
           <motion.div
             variants={staggerContainer}

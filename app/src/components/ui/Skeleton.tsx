@@ -14,7 +14,9 @@ export function SkeletonRow({ cols = 4 }: { cols?: number }) {
 
 export function SkeletonCard({ className = "" }: { className?: string }) {
   return (
-    <div className={`rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 ${className}`}>
+    <div
+      className={`rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 ${className}`}
+    >
       <Skeleton className="mb-3 h-3 w-24" />
       <Skeleton className="h-8 w-16" />
     </div>

@@ -86,7 +86,10 @@ function seedAwaitingApprovalRun(runId = "run_1") {
 describe("POST /api/runs/[id]/approve", () => {
   it("approves the pending step, requeues the run, and re-enqueues a job", async () => {
     seedAwaitingApprovalRun();
-    const res = await approve(jsonReq("http://localhost/api/runs/run_1/approve", { note: "looks good" }), params("run_1"));
+    const res = await approve(
+      jsonReq("http://localhost/api/runs/run_1/approve", { note: "looks good" }),
+      params("run_1"),
+    );
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.run.status).toBe("queued");

@@ -31,14 +31,12 @@ test.describe("guided demo path", () => {
           "This e2e suite runs against a LIVE local stack — start Docker " +
           "Postgres/Redis, `npm run dev`, and `npm run worker` (and " +
           "`npm run db:seed` at least once) before running `npm run test:e2e`. " +
-          `Original error: ${err instanceof Error ? err.message : String(err)}`
+          `Original error: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   });
 
-  test("run demo workflow -> approve -> succeeded trace with 6 steps and eval results", async ({
-    page,
-  }) => {
+  test("run demo workflow -> approve -> succeeded trace with 6 steps and eval results", async ({ page }) => {
     // 1. Dashboard loads with metric cards + recent runs table.
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();

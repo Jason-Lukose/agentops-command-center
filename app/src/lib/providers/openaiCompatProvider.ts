@@ -74,7 +74,7 @@ export class OpenAiCompatProvider implements Provider {
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
         throw new ProviderTransientError(
-          `OpenAI-compat provider request timed out after ${this.timeoutMs}ms`
+          `OpenAI-compat provider request timed out after ${this.timeoutMs}ms`,
         );
       }
       // Network failure (DNS, connection refused, etc.) — treat as transient/retryable.
@@ -87,15 +87,13 @@ export class OpenAiCompatProvider implements Provider {
     if (!response.ok) {
       const status = response.status;
       if (status === 408 || status === 429 || status >= 500) {
-        throw new ProviderTransientError(
-          `OpenAI-compat provider returned transient status ${status}`
-        );
+        throw new ProviderTransientError(`OpenAI-compat provider returned transient status ${status}`);
       }
       // Permanent client errors (401/403/400/etc.) — never include the API key.
       throw new Error(
         `OpenAI-compat provider request failed with status ${status} (model: "${req.model ?? this.model}"). ` +
           `Check LLM_BASE_URL, LLM_MODEL (or a per-step config "model" override), and that ` +
-          `LLM_API_KEY is valid for this endpoint.`
+          `LLM_API_KEY is valid for this endpoint.`,
       );
     }
 

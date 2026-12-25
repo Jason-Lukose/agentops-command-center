@@ -80,10 +80,7 @@ export default function RunsPage() {
       )}
 
       {!isLoading && !error && data && data.runs.length > 0 && (
-        <div
-          className="overflow-hidden rounded-lg border border-[var(--color-border)]"
-          aria-live="polite"
-        >
+        <div className="overflow-hidden rounded-lg border border-[var(--color-border)]" aria-live="polite">
           <table className="w-full text-sm">
             <thead className="bg-[var(--color-muted)] text-xs uppercase tracking-wide text-[var(--color-foreground-muted)]">
               <tr>

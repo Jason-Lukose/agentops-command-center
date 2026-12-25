@@ -15,7 +15,7 @@ import type { WorkflowSummary } from "@/components/types";
 export default function WorkflowsPage() {
   const { data, error, isLoading, mutate } = useSWR<{ workflows: WorkflowSummary[] }>(
     "/api/workflows",
-    fetcher
+    fetcher,
   );
 
   return (

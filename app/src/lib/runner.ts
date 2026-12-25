@@ -109,7 +109,8 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
       break;
     }
 
-    const resolvedInput: JsonValue = i === 0 ? (run.input as JsonValue) : priorOutputs[priorOutputs.length - 1] ?? null;
+    const resolvedInput: JsonValue =
+      i === 0 ? (run.input as JsonValue) : (priorOutputs[priorOutputs.length - 1] ?? null);
     const stepStart = Date.now();
 
     await prisma.stepExecution.update({
@@ -164,7 +165,12 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
       },
     });
 
-    if (step.type === "eval" && result.status === "succeeded" && result.output && typeof result.output === "object") {
+    if (
+      step.type === "eval" &&
+      result.status === "succeeded" &&
+      result.output &&
+      typeof result.output === "object"
+    ) {
       const evalOutput = result.output as { score?: unknown; passed?: unknown; details?: unknown };
       const evaluatorType = (step.config as { evaluatorType?: string }).evaluatorType;
       if (
@@ -176,7 +182,11 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
           runId,
           stepExecutionId: execution.id,
           evaluatorType,
-          result: { score: evalOutput.score, passed: evalOutput.passed, details: (evalOutput.details ?? {}) as JsonValue },
+          result: {
+            score: evalOutput.score,
+            passed: evalOutput.passed,
+            details: (evalOutput.details ?? {}) as JsonValue,
+          },
         });
       }
     }

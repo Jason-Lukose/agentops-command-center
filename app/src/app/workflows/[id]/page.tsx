@@ -12,7 +12,7 @@ export default function WorkflowDetailPage() {
   const params = useParams<{ id: string }>();
   const { data, error, isLoading, mutate } = useSWR<{ workflow: Workflow }>(
     params.id ? `/api/workflows/${params.id}` : null,
-    fetcher
+    fetcher,
   );
 
   if (isLoading) {

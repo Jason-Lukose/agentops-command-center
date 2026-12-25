@@ -30,7 +30,7 @@ const worker = new Worker<RunJobData>(
       throw err;
     }
   },
-  { connection: getRedisConnection(), concurrency: 1 }
+  { connection: getRedisConnection(), concurrency: 1 },
 );
 
 worker.on("completed", (job) => {

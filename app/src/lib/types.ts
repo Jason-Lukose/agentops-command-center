@@ -15,13 +15,7 @@ import type {
 
 export type { StepType, RunStatus, StepStatus, EvaluatorType };
 
-export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: JsonValue }
-  | JsonValue[];
+export type JsonValue = string | number | boolean | null | { [key: string]: JsonValue } | JsonValue[];
 
 // ---------------------------------------------------------------------------
 // Error envelope — docs/API_SPEC.md "Conventions"

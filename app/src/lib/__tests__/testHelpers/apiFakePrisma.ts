@@ -10,13 +10,7 @@
 // It is intentionally NOT a general-purpose Prisma emulator — only the
 // query shapes actually used by src/app/api/**/route.ts are supported.
 
-import type {
-  JsonValue,
-  RunStatus,
-  StepStatus,
-  StepType,
-  EvaluatorType,
-} from "@/lib/types";
+import type { JsonValue, RunStatus, StepStatus, StepType, EvaluatorType } from "@/lib/types";
 
 let idCounter = 0;
 function nextId(prefix: string): string {
@@ -88,7 +82,7 @@ type Where = Record<string, unknown> | undefined;
 function matchesWhere(
   record: Record<string, unknown>,
   where: Where,
-  relations: { run?: Map<string, FakeRun> } = {}
+  relations: { run?: Map<string, FakeRun> } = {},
 ): boolean {
   if (!where) return true;
   return Object.entries(where).every(([key, value]) => {
@@ -108,7 +102,10 @@ function matchesWhere(
   });
 }
 
-function applySelect<T extends Record<string, unknown>>(record: T, select?: Record<string, boolean>): Partial<T> {
+function applySelect<T extends Record<string, unknown>>(
+  record: T,
+  select?: Record<string, boolean>,
+): Partial<T> {
   if (!select) return record;
   const out: Partial<T> = {};
   for (const key of Object.keys(select)) {
@@ -132,11 +129,18 @@ export function createApiFakePrisma() {
 
   function createStepsFromData(
     workflowId: string,
-    creates: Array<{ type: StepType; name: string; config: JsonValue; position: number }>
+    creates: Array<{ type: StepType; name: string; config: JsonValue; position: number }>,
   ): void {
     for (const c of creates) {
       const id = nextId("step");
-      workflowSteps.set(id, { id, workflowId, position: c.position, type: c.type, name: c.name, config: c.config });
+      workflowSteps.set(id, {
+        id,
+        workflowId,
+        position: c.position,
+        type: c.type,
+        name: c.name,
+        config: c.config,
+      });
     }
   }
 
@@ -150,11 +154,11 @@ export function createApiFakePrisma() {
         include?: { _count?: { select: { steps: true } } };
       } = {}) => {
         let list = [...workflows.values()];
-        if (orderBy?.createdAt === "desc") list = list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-        else if (orderBy?.createdAt === "asc") list = list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-        return list.map((w) =>
-          include?._count ? { ...w, _count: { steps: stepsFor(w.id).length } } : w
-        );
+        if (orderBy?.createdAt === "desc")
+          list = list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        else if (orderBy?.createdAt === "asc")
+          list = list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        return list.map((w) => (include?._count ? { ...w, _count: { steps: stepsFor(w.id).length } } : w));
       },
       findUnique: async ({
         where,
@@ -248,8 +252,11 @@ export function createApiFakePrisma() {
         take?: number;
         select?: Record<string, boolean>;
       } = {}) => {
-        let list = [...runs.values()].filter((r) => matchesWhere(r as unknown as Record<string, unknown>, where));
-        if (orderBy?.createdAt === "desc") list = list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        let list = [...runs.values()].filter((r) =>
+          matchesWhere(r as unknown as Record<string, unknown>, where),
+        );
+        if (orderBy?.createdAt === "desc")
+          list = list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
         if (take !== undefined) list = list.slice(0, take);
         return list.map((r) => applySelect(r as unknown as Record<string, unknown>, select));
       },
@@ -284,16 +291,10 @@ export function createApiFakePrisma() {
         runs.set(where.id, updated);
         return updated;
       },
-      groupBy: async ({
-        by,
-        where,
-        _count,
-      }: {
-        by: string[];
-        where?: Where;
-        _count?: { _all: boolean };
-      }) => {
-        const list = [...runs.values()].filter((r) => matchesWhere(r as unknown as Record<string, unknown>, where));
+      groupBy: async ({ by, where, _count }: { by: string[]; where?: Where; _count?: { _all: boolean } }) => {
+        const list = [...runs.values()].filter((r) =>
+          matchesWhere(r as unknown as Record<string, unknown>, where),
+        );
         const key = by[0] as keyof FakeRun;
         const groups = new Map<unknown, number>();
         for (const r of list) {
@@ -306,7 +307,9 @@ export function createApiFakePrisma() {
         }));
       },
       aggregate: async ({ where, _avg }: { where?: Where; _avg?: { latencyMs?: boolean } }) => {
-        const list = [...runs.values()].filter((r) => matchesWhere(r as unknown as Record<string, unknown>, where));
+        const list = [...runs.values()].filter((r) =>
+          matchesWhere(r as unknown as Record<string, unknown>, where),
+        );
         if (!_avg?.latencyMs) return { _avg: { latencyMs: null } };
         const values = list.map((r) => r.latencyMs).filter((v): v is number => v !== null);
         const avg = values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : null;
@@ -322,15 +325,20 @@ export function createApiFakePrisma() {
         orderBy?: { position?: "asc" | "desc" };
       } = {}) => {
         let list = [...stepExecutions.values()].filter((e) =>
-          matchesWhere(e as unknown as Record<string, unknown>, where)
+          matchesWhere(e as unknown as Record<string, unknown>, where),
         );
         if (orderBy?.position === "asc") list = list.sort((a, b) => a.position - b.position);
         return list;
       },
       findFirst: async ({ where }: { where?: Where }) =>
-        [...stepExecutions.values()].find((e) => matchesWhere(e as unknown as Record<string, unknown>, where)) ??
-        null,
-      create: async ({ data }: { data: Partial<FakeStepExecution> & { runId: string; stepId: string; position: number } }) => {
+        [...stepExecutions.values()].find((e) =>
+          matchesWhere(e as unknown as Record<string, unknown>, where),
+        ) ?? null,
+      create: async ({
+        data,
+      }: {
+        data: Partial<FakeStepExecution> & { runId: string; stepId: string; position: number };
+      }) => {
         const id = nextId("se");
         const record: FakeStepExecution = {
           id,
@@ -352,7 +360,11 @@ export function createApiFakePrisma() {
         stepExecutions.set(id, record);
         return record;
       },
-      createMany: async ({ data }: { data: Array<Partial<FakeStepExecution> & { runId: string; stepId: string; position: number }> }) => {
+      createMany: async ({
+        data,
+      }: {
+        data: Array<Partial<FakeStepExecution> & { runId: string; stepId: string; position: number }>;
+      }) => {
         for (const item of data) {
           const id = nextId("se");
           stepExecutions.set(id, {
@@ -393,10 +405,12 @@ export function createApiFakePrisma() {
         return { count };
       },
       count: async ({ where }: { where?: Where } = {}) =>
-        [...stepExecutions.values()].filter((e) => matchesWhere(e as unknown as Record<string, unknown>, where, { run: runs })).length,
+        [...stepExecutions.values()].filter((e) =>
+          matchesWhere(e as unknown as Record<string, unknown>, where, { run: runs }),
+        ).length,
       aggregate: async ({ where, _sum }: { where?: Where; _sum?: { latencyMs?: boolean } }) => {
         const list = [...stepExecutions.values()].filter((e) =>
-          matchesWhere(e as unknown as Record<string, unknown>, where)
+          matchesWhere(e as unknown as Record<string, unknown>, where),
         );
         if (!_sum?.latencyMs) return { _sum: { latencyMs: null } };
         const sum = list.reduce((t, e) => t + (e.latencyMs ?? 0), 0);
@@ -412,9 +426,10 @@ export function createApiFakePrisma() {
         orderBy?: { createdAt?: "asc" | "desc" };
       } = {}) => {
         let list = [...evaluationResults.values()].filter((e) =>
-          matchesWhere(e as unknown as Record<string, unknown>, where)
+          matchesWhere(e as unknown as Record<string, unknown>, where),
         );
-        if (orderBy?.createdAt === "asc") list = list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        if (orderBy?.createdAt === "asc")
+          list = list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
         return list;
       },
       create: async ({ data }: { data: Omit<FakeEvaluationResult, "id" | "createdAt"> }) => {
@@ -425,7 +440,7 @@ export function createApiFakePrisma() {
       },
       aggregate: async ({ where, _avg }: { where?: Where; _avg?: { score?: boolean } }) => {
         const list = [...evaluationResults.values()].filter((e) =>
-          matchesWhere(e as unknown as Record<string, unknown>, where, { run: runs })
+          matchesWhere(e as unknown as Record<string, unknown>, where, { run: runs }),
         );
         if (!_avg?.score) return { _avg: { score: null } };
         const avg = list.length > 0 ? list.reduce((t, e) => t + e.score, 0) / list.length : null;

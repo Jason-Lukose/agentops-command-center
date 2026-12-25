@@ -35,7 +35,7 @@ export function zodErrorResponse(err: ZodError) {
  * leaks internals (stack traces) to the client; logs server-side.
  */
 export function withErrorHandling<Args extends unknown[]>(
-  handler: (...args: Args) => Promise<Response>
+  handler: (...args: Args) => Promise<Response>,
 ): (...args: Args) => Promise<Response> {
   return async (...args: Args) => {
     try {

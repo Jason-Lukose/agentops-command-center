@@ -169,7 +169,7 @@ async function main() {
             name: "Classify Ticket",
             config: {
               promptTemplate:
-                "Classify the following support ticket. Respond with ONLY a raw JSON object (no markdown, no code fences) of the shape {\"category\":\"billing|bug|cancellation|account|feature_request\",\"urgency\":\"low|medium|high\",\"confidence\":0.0-1.0}. Ticket:\n{{ticket.body}}",
+                'Classify the following support ticket. Respond with ONLY a raw JSON object (no markdown, no code fences) of the shape {"category":"billing|bug|cancellation|account|feature_request","urgency":"low|medium|high","confidence":0.0-1.0}. Ticket:\n{{ticket.body}}',
               temperature: 0.2,
             },
           },
@@ -282,7 +282,7 @@ async function main() {
   });
 
   console.log(
-    `Created workflows: "${triageWorkflow.name}" (${triageWorkflow.steps.length} steps), "${summarizerWorkflow.name}" (${summarizerWorkflow.steps.length} steps)`
+    `Created workflows: "${triageWorkflow.name}" (${triageWorkflow.steps.length} steps), "${summarizerWorkflow.name}" (${summarizerWorkflow.steps.length} steps)`,
   );
 
   // ---------------------------------------------------------------------
@@ -338,7 +338,7 @@ async function main() {
     const stepExecData: Prisma.StepExecutionUncheckedCreateWithoutRunInput[] = [];
 
     // Step 0: Classify Ticket (llm_prompt)
-    const classifyRetries = spec.retryStep === "classify" ? spec.retryCount ?? 1 : 0;
+    const classifyRetries = spec.retryStep === "classify" ? (spec.retryCount ?? 1) : 0;
     const classifyTokensIn = randInt(80, 220);
     const classifyTokensOut = randInt(40, 120);
     const classifyLatency = randInt(300, 2200);
@@ -346,7 +346,9 @@ async function main() {
       stepId: classifyStep.id,
       position: 0,
       status: "succeeded",
-      input: { ticket: { subject: ticket.subject, body: ticket.body, customerId: customerRecord.customerId } },
+      input: {
+        ticket: { subject: ticket.subject, body: ticket.body, customerId: customerRecord.customerId },
+      },
       output: { raw: JSON.stringify(classification), ...classification },
       retryCount: classifyRetries,
       latencyMs: classifyLatency,
@@ -373,7 +375,7 @@ async function main() {
 
     // Step 2: Lookup Customer (tool_api) — may fail
     const lookupFails = spec.status === "failed" && spec.failAt === "lookup";
-    const lookupRetries = spec.retryStep === "lookup" ? spec.retryCount ?? 1 : 0;
+    const lookupRetries = spec.retryStep === "lookup" ? (spec.retryCount ?? 1) : 0;
     const lookupLatency = randInt(150, 1800);
     if (lookupFails) {
       const errMsg = "CRM lookup failed: upstream timeout after 8000ms (mock-crm.internal)";
@@ -392,9 +394,33 @@ async function main() {
 
       // Remaining steps skipped
       stepExecData.push(
-        { stepId: draftStep.id, position: 3, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor },
-        { stepId: approvalStep.id, position: 4, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor },
-        { stepId: evalStep.id, position: 5, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor }
+        {
+          stepId: draftStep.id,
+          position: 3,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
+        {
+          stepId: approvalStep.id,
+          position: 4,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
+        {
+          stepId: evalStep.id,
+          position: 5,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
       );
 
       const run = await prisma.run.create({
@@ -430,9 +456,33 @@ async function main() {
     if (spec.status === "canceled") {
       // Canceled mid-run: steps 0-2 done, remaining skipped, no draft/approval/eval.
       stepExecData.push(
-        { stepId: draftStep.id, position: 3, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor },
-        { stepId: approvalStep.id, position: 4, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor },
-        { stepId: evalStep.id, position: 5, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor }
+        {
+          stepId: draftStep.id,
+          position: 3,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
+        {
+          stepId: approvalStep.id,
+          position: 4,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
+        {
+          stepId: evalStep.id,
+          position: 5,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
       );
       const run = await prisma.run.create({
         data: {
@@ -453,7 +503,7 @@ async function main() {
     }
 
     // Step 3: Draft Response (llm_prompt)
-    const draftRetries = spec.retryStep === "draft" ? spec.retryCount ?? 1 : 0;
+    const draftRetries = spec.retryStep === "draft" ? (spec.retryCount ?? 1) : 0;
     const draftTokensIn = randInt(200, 500);
     const draftTokensOut = randInt(120, 400);
     const draftLatency = randInt(600, 4000);
@@ -461,7 +511,11 @@ async function main() {
       stepId: draftStep.id,
       position: 3,
       status: "succeeded",
-      input: { ticket: { subject: ticket.subject, body: ticket.body }, classification, customer: customerRecord },
+      input: {
+        ticket: { subject: ticket.subject, body: ticket.body },
+        classification,
+        customer: customerRecord,
+      },
       output: { reply: draftReply },
       retryCount: draftRetries,
       latencyMs: draftLatency,
@@ -483,7 +537,15 @@ async function main() {
           retryCount: 0,
           createdAt: cursor,
         },
-        { stepId: evalStep.id, position: 5, status: "pending", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor }
+        {
+          stepId: evalStep.id,
+          position: 5,
+          status: "pending",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
       );
       const run = await prisma.run.create({
         data: {
@@ -624,9 +686,33 @@ async function main() {
       });
       cursor = addMs(cursor, summarizeLatency + 400);
       stepExecData.push(
-        { stepId: lengthCheckStep.id, position: 1, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor },
-        { stepId: titleStep.id, position: 2, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor },
-        { stepId: judgeStep.id, position: 3, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor }
+        {
+          stepId: lengthCheckStep.id,
+          position: 1,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
+        {
+          stepId: titleStep.id,
+          position: 2,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
+        {
+          stepId: judgeStep.id,
+          position: 3,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
       );
       const run = await prisma.run.create({
         data: {
@@ -663,9 +749,33 @@ async function main() {
 
     if (spec.status === "canceled") {
       stepExecData.push(
-        { stepId: lengthCheckStep.id, position: 1, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor },
-        { stepId: titleStep.id, position: 2, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor },
-        { stepId: judgeStep.id, position: 3, status: "skipped", input: Prisma.DbNull, output: Prisma.DbNull, retryCount: 0, createdAt: cursor }
+        {
+          stepId: lengthCheckStep.id,
+          position: 1,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
+        {
+          stepId: titleStep.id,
+          position: 2,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
+        {
+          stepId: judgeStep.id,
+          position: 3,
+          status: "skipped",
+          input: Prisma.DbNull,
+          output: Prisma.DbNull,
+          retryCount: 0,
+          createdAt: cursor,
+        },
       );
       const run = await prisma.run.create({
         data: {
@@ -762,8 +872,16 @@ async function main() {
         passed: lengthOk,
         details: {
           checks: [
-            { type: "max_length", passed: lengthOk, detail: `length ${article.summary.length} ${lengthOk ? "<=" : ">"} 500` },
-            { type: "min_length", passed: article.summary.length >= 10, detail: `length ${article.summary.length} >= 10` },
+            {
+              type: "max_length",
+              passed: lengthOk,
+              detail: `length ${article.summary.length} ${lengthOk ? "<=" : ">"} 500`,
+            },
+            {
+              type: "min_length",
+              passed: article.summary.length >= 10,
+              detail: `length ${article.summary.length} >= 10`,
+            },
           ],
         },
         createdAt: run.steps[1].createdAt,
@@ -797,7 +915,7 @@ async function main() {
     prisma.evaluationResult.count(),
   ]);
   console.log(
-    `Seed complete: ${workflowCount} workflows, ${runCount} runs, ${stepExecCount} step executions, ${evalCount} evaluation results.`
+    `Seed complete: ${workflowCount} workflows, ${runCount} runs, ${stepExecCount} step executions, ${evalCount} evaluation results.`,
   );
 }
 

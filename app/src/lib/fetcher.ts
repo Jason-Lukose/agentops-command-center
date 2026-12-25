@@ -23,7 +23,7 @@ export async function fetcher<T>(url: string): Promise<T> {
     throw new ApiRequestError(
       body?.error?.message ?? `Request failed (${res.status})`,
       body?.error?.code ?? "internal_error",
-      res.status
+      res.status,
     );
   }
   return res.json();
@@ -45,7 +45,7 @@ export async function postJson<T>(url: string, body?: unknown): Promise<T> {
     throw new ApiRequestError(
       payload?.error?.message ?? `Request failed (${res.status})`,
       payload?.error?.code ?? "internal_error",
-      res.status
+      res.status,
     );
   }
   return res.json();
@@ -67,7 +67,7 @@ export async function putJson<T>(url: string, body?: unknown): Promise<T> {
     throw new ApiRequestError(
       payload?.error?.message ?? `Request failed (${res.status})`,
       payload?.error?.code ?? "internal_error",
-      res.status
+      res.status,
     );
   }
   return res.json();

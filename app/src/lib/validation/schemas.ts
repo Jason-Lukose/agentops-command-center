@@ -9,7 +9,7 @@ export const jsonValueSchema: z.ZodType<unknown> = z.lazy(() =>
     z.null(),
     z.array(jsonValueSchema),
     z.record(z.string(), jsonValueSchema),
-  ])
+  ]),
 );
 
 export const stepTypeSchema = z.enum(["llm_prompt", "tool_api", "transform", "approval", "eval"]);

@@ -5,7 +5,12 @@ import type { Provider } from "@/lib/types";
 describe("evaluateLlmJudge — placeholder judge", () => {
   it("parses a well-formed {score, rationale} completion", async () => {
     const provider: Provider = {
-      complete: async () => ({ raw: JSON.stringify({ score: 0.92, rationale: "clear and on-topic" }), tokensIn: 1, tokensOut: 1, costEstimate: 0 }),
+      complete: async () => ({
+        raw: JSON.stringify({ score: 0.92, rationale: "clear and on-topic" }),
+        tokensIn: 1,
+        tokensOut: 1,
+        costEstimate: 0,
+      }),
     };
     const result = await evaluateLlmJudge("some output", { rubric: "is it helpful?" }, provider);
     expect(result.score).toBe(0.92);
@@ -15,7 +20,12 @@ describe("evaluateLlmJudge — placeholder judge", () => {
 
   it("falls back to a neutral 0.5 score (and does not throw) when the completion is not parseable JSON", async () => {
     const provider: Provider = {
-      complete: async () => ({ raw: "the model rambled instead of returning JSON", tokensIn: 1, tokensOut: 1, costEstimate: 0 }),
+      complete: async () => ({
+        raw: "the model rambled instead of returning JSON",
+        tokensIn: 1,
+        tokensOut: 1,
+        costEstimate: 0,
+      }),
     };
     const result = await evaluateLlmJudge("some output", {}, provider);
     expect(result.score).toBe(0.5);
@@ -25,7 +35,12 @@ describe("evaluateLlmJudge — placeholder judge", () => {
 
   it("falls back to neutral score when the completion is valid JSON but missing a numeric score field", async () => {
     const provider: Provider = {
-      complete: async () => ({ raw: JSON.stringify({ notScore: "oops" }), tokensIn: 1, tokensOut: 1, costEstimate: 0 }),
+      complete: async () => ({
+        raw: JSON.stringify({ notScore: "oops" }),
+        tokensIn: 1,
+        tokensOut: 1,
+        costEstimate: 0,
+      }),
     };
     const result = await evaluateLlmJudge("x", {}, provider);
     expect(result.score).toBe(0.5);
@@ -33,7 +48,12 @@ describe("evaluateLlmJudge — placeholder judge", () => {
 
   it("respects a configured threshold at the boundary", async () => {
     const provider: Provider = {
-      complete: async () => ({ raw: JSON.stringify({ score: 0.6 }), tokensIn: 1, tokensOut: 1, costEstimate: 0 }),
+      complete: async () => ({
+        raw: JSON.stringify({ score: 0.6 }),
+        tokensIn: 1,
+        tokensOut: 1,
+        costEstimate: 0,
+      }),
     };
     const result = await evaluateLlmJudge("x", { threshold: 0.6 }, provider);
     expect(result.passed).toBe(true);

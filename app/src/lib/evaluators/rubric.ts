@@ -11,12 +11,13 @@ export interface RubricCriterionScore {
  * evaluator). Weights are normalized so callers can pass unweighted
  * criteria (equal weight 1 each) or explicit weights.
  */
-export function computeRubricScore(
-  criteria: RubricCriterionScore[],
-  threshold = 0.7
-): EvaluatorResult {
+export function computeRubricScore(criteria: RubricCriterionScore[], threshold = 0.7): EvaluatorResult {
   if (criteria.length === 0) {
-    return { score: 0, passed: false, details: { criteria: [], threshold, reason: "no criteria configured" } };
+    return {
+      score: 0,
+      passed: false,
+      details: { criteria: [], threshold, reason: "no criteria configured" },
+    };
   }
   const totalWeight = criteria.reduce((sum, c) => sum + c.weight, 0) || criteria.length;
   const weightedSum = criteria.reduce((sum, c) => sum + c.score * c.weight, 0);
@@ -43,7 +44,7 @@ export interface RubricConfig {
 export async function evaluateRubric(
   input: JsonValue,
   config: RubricConfig,
-  provider: Provider
+  provider: Provider,
 ): Promise<EvaluatorResult> {
   const criteriaSpecs = config.criteria ?? [];
   if (criteriaSpecs.length === 0) {
@@ -54,13 +55,18 @@ export async function evaluateRubric(
   const scored: RubricCriterionScore[] = [];
   for (const spec of criteriaSpecs) {
     const name = typeof spec === "string" ? spec : spec.name;
-    const weight = typeof spec === "string" ? 1 : spec.weight ?? 1;
+    const weight = typeof spec === "string" ? 1 : (spec.weight ?? 1);
     const result = await provider.complete({
       prompt: `Judge and score the following output on "${name}" from 0 to 1. Respond with ONLY a raw JSON object (no markdown, no code fences) of the shape {"score": 0.0-1.0}.\nOutput to judge:\n${text}`,
     });
     let score = 0.5;
     try {
-      const parsed = JSON.parse(result.raw.trim().replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/, ""));
+      const parsed = JSON.parse(
+        result.raw
+          .trim()
+          .replace(/^```(?:json)?\s*\n?/i, "")
+          .replace(/\n?```\s*$/, ""),
+      );
       if (typeof parsed.score === "number") score = parsed.score;
     } catch {
       // Fall back to neutral score if the provider's completion wasn't parseable JSON.

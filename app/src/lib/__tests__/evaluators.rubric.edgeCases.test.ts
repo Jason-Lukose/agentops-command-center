@@ -9,13 +9,23 @@ describe("evaluateRubric — explicit weights that don't sum to 1", () => {
     const provider: Provider = {
       complete: async ({ prompt }) => {
         const name = /"([^"]+)"/.exec(prompt)?.[1] ?? "";
-        return { raw: JSON.stringify({ score: scores[name] ?? 0.5 }), tokensIn: 1, tokensOut: 1, costEstimate: 0 };
+        return {
+          raw: JSON.stringify({ score: scores[name] ?? 0.5 }),
+          tokensIn: 1,
+          tokensOut: 1,
+          costEstimate: 0,
+        };
       },
     };
     const result = await evaluateRubric(
       "output text",
-      { criteria: [{ name: "tone", weight: 2 }, { name: "accuracy", weight: 5 }] },
-      provider
+      {
+        criteria: [
+          { name: "tone", weight: 2 },
+          { name: "accuracy", weight: 5 },
+        ],
+      },
+      provider,
     );
     // (2*1.0 + 5*0.0) / 7 = 0.2857... -> rounded to 3dp
     expect(result.score).toBe(0.286);
@@ -24,7 +34,12 @@ describe("evaluateRubric — explicit weights that don't sum to 1", () => {
 
   it("treats an unweighted criteria list as equal-weight (weight defaults to 1 each)", async () => {
     const provider: Provider = {
-      complete: async () => ({ raw: JSON.stringify({ score: 1 }), tokensIn: 1, tokensOut: 1, costEstimate: 0 }),
+      complete: async () => ({
+        raw: JSON.stringify({ score: 1 }),
+        tokensIn: 1,
+        tokensOut: 1,
+        costEstimate: 0,
+      }),
     };
     const result = await evaluateRubric("x", { criteria: ["a", "b", "c"] }, provider);
     expect(result.score).toBe(1);

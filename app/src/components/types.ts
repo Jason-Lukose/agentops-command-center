@@ -4,21 +4,9 @@
 
 export type StepType = "llm_prompt" | "tool_api" | "transform" | "approval" | "eval";
 
-export type RunStatus =
-  | "queued"
-  | "running"
-  | "awaiting_approval"
-  | "succeeded"
-  | "failed"
-  | "canceled";
+export type RunStatus = "queued" | "running" | "awaiting_approval" | "succeeded" | "failed" | "canceled";
 
-export type StepStatus =
-  | "pending"
-  | "running"
-  | "awaiting_approval"
-  | "succeeded"
-  | "failed"
-  | "skipped";
+export type StepStatus = "pending" | "running" | "awaiting_approval" | "succeeded" | "failed" | "skipped";
 
 export type EvaluatorType = "deterministic" | "rubric" | "llm_judge";
 

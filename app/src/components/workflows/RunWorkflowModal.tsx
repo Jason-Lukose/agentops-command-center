@@ -56,10 +56,9 @@ export function RunWorkflowModal({
 }) {
   const { data, error, isLoading } = useSWR<{ workflows: WorkflowSummary[] }>(
     open ? "/api/workflows" : null,
-    fetcher
+    fetcher,
   );
-  const demoWorkflow =
-    data?.workflows?.find((w) => /triage/i.test(w.name)) ?? data?.workflows?.[0];
+  const demoWorkflow = data?.workflows?.find((w) => /triage/i.test(w.name)) ?? data?.workflows?.[0];
   const resolvedWorkflowId = workflowId ?? demoWorkflow?.id;
   // Display name only for the auto-selected demo workflow (unchanged UI behavior);
   // the sample-input lookup below also needs the name when an explicit
@@ -126,9 +125,7 @@ export function RunWorkflowModal({
       {!workflowId && isLoading && (
         <p className="text-sm text-[var(--color-foreground-muted)]">Loading sample workflow…</p>
       )}
-      {!workflowId && error && (
-        <ErrorState message="Could not load a workflow to run." compact />
-      )}
+      {!workflowId && error && <ErrorState message="Could not load a workflow to run." compact />}
       {!workflowId && !isLoading && !error && !resolvedWorkflowId && (
         <p className="text-sm text-[var(--color-foreground-muted)]">
           No workflows exist yet. Create one from the Workflows page first.
@@ -142,7 +139,10 @@ export function RunWorkflowModal({
             </p>
           )}
           <div>
-            <label htmlFor="run-input" className="mb-1 block text-xs font-medium text-[var(--color-foreground-muted)]">
+            <label
+              htmlFor="run-input"
+              className="mb-1 block text-xs font-medium text-[var(--color-foreground-muted)]"
+            >
               Input (JSON)
             </label>
             <textarea

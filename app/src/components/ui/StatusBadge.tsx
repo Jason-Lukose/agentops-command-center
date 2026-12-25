@@ -1,14 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  CheckCircle2,
-  CircleDashed,
-  Loader2,
-  OctagonX,
-  PauseCircle,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, CircleDashed, Loader2, OctagonX, PauseCircle, XCircle } from "lucide-react";
 import type { RunStatus, StepStatus } from "@/components/types";
 import { duration, glowPulse } from "@/lib/motion";
 import { titleCase } from "@/lib/format";
@@ -90,11 +83,7 @@ export function StatusBadge({ status, className = "" }: { status: Status; classN
             animate="visible"
           />
         )}
-        <Icon
-          size={12}
-          strokeWidth={2}
-          className={meta.pulse ? "status-pulse animate-spin" : undefined}
-        />
+        <Icon size={12} strokeWidth={2} className={meta.pulse ? "status-pulse animate-spin" : undefined} />
         {meta.label}
       </motion.span>
     </AnimatePresence>

@@ -8,7 +8,14 @@ function ctx(overrides: Partial<ExecutorContext>): ExecutorContext {
     config: { evaluatorType: "deterministic", checks: [{ type: "contains", value: "fox" }] },
     priorOutputs: [],
     runInput: {},
-    provider: { complete: async () => ({ raw: JSON.stringify({ score: 0.8 }), tokensIn: 1, tokensOut: 1, costEstimate: 0 }) },
+    provider: {
+      complete: async () => ({
+        raw: JSON.stringify({ score: 0.8 }),
+        tokensIn: 1,
+        tokensOut: 1,
+        costEstimate: 0,
+      }),
+    },
     ...overrides,
   };
 }
@@ -22,10 +29,15 @@ describe("runEvalStep", () => {
 
   it("writes a score/passed/details output for a rubric eval", async () => {
     const provider: Provider = {
-      complete: async () => ({ raw: JSON.stringify({ score: 0.9 }), tokensIn: 1, tokensOut: 1, costEstimate: 0 }),
+      complete: async () => ({
+        raw: JSON.stringify({ score: 0.9 }),
+        tokensIn: 1,
+        tokensOut: 1,
+        costEstimate: 0,
+      }),
     };
     const result = await runEvalStep(
-      ctx({ config: { evaluatorType: "rubric", criteria: ["tone", "accuracy"] }, provider })
+      ctx({ config: { evaluatorType: "rubric", criteria: ["tone", "accuracy"] }, provider }),
     );
     expect(result.status).toBe("succeeded");
     expect(result.output).toMatchObject({ score: 0.9, passed: true });

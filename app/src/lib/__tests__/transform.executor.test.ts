@@ -23,7 +23,7 @@ describe("runTransformStep", () => {
       ctx({
         config: { expression: "JSON.parse(steps[0].output.raw)" },
         priorOutputs: [{ raw: JSON.stringify({ category: "billing" }) }],
-      })
+      }),
     );
     expect(result.status).toBe("succeeded");
     expect(result.output).toEqual({ category: "billing" });
@@ -31,7 +31,7 @@ describe("runTransformStep", () => {
 
   it("resolves a plain path passthrough", async () => {
     const result = await runTransformStep(
-      ctx({ config: { expression: "ticket.body" }, runInput: { ticket: { body: "hello" } } })
+      ctx({ config: { expression: "ticket.body" }, runInput: { ticket: { body: "hello" } } }),
     );
     expect(result.status).toBe("succeeded");
     expect(result.output).toBe("hello");
@@ -42,7 +42,7 @@ describe("runTransformStep", () => {
       ctx({
         config: { expression: "JSON.parse(steps[0].output.raw)" },
         priorOutputs: [{ raw: "not json {" }],
-      })
+      }),
     );
     expect(result.status).toBe("failed");
     expect(result.errorMessage).toMatch(/not valid JSON/);
@@ -50,7 +50,7 @@ describe("runTransformStep", () => {
 
   it("rejects unsupported / arbitrary-code expressions (no eval)", async () => {
     const result = await runTransformStep(
-      ctx({ config: { expression: "require('fs').readFileSync('/etc/passwd')" } })
+      ctx({ config: { expression: "require('fs').readFileSync('/etc/passwd')" } }),
     );
     expect(result.status).toBe("failed");
     expect(result.errorMessage).toMatch(/Unsupported transform expression/);

@@ -28,7 +28,7 @@ export const POST = withErrorHandling(async (req: NextRequest, { params }: Route
   if (!pendingStep) {
     throw new ApiError(
       "invalid_state",
-      `Run ${id} is awaiting_approval but has no pending approval step execution`
+      `Run ${id} is awaiting_approval but has no pending approval step execution`,
     );
   }
 

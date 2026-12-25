@@ -20,7 +20,7 @@ const EVALUATOR_TYPES: EvaluatorType[] = ["deterministic", "rubric", "llm_judge"
 export default function EvaluationsPage() {
   const { data, error, isLoading, mutate } = useSWR<{ evaluations: EvaluationResult[] }>(
     "/api/evaluations?limit=100",
-    fetcher
+    fetcher,
   );
 
   if (isLoading) {
@@ -55,7 +55,7 @@ export default function EvaluationsPage() {
   }
 
   const sorted = [...evaluations].sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
   const passRate = evaluations.filter((e) => e.passed).length / evaluations.length;
   const scores = sorted.map((e) => e.score);
@@ -81,10 +81,14 @@ export default function EvaluationsPage() {
         />
         {EVALUATOR_TYPES.map((t) => {
           const forType = evaluations.filter((e) => e.evaluatorType === t);
-          const avg =
-            forType.length > 0 ? forType.reduce((s, e) => s + e.score, 0) / forType.length : null;
+          const avg = forType.length > 0 ? forType.reduce((s, e) => s + e.score, 0) / forType.length : null;
           return (
-            <SummaryTile key={t} label={titleCase(t)} value={formatScore(avg)} sub={`${forType.length} runs`} />
+            <SummaryTile
+              key={t}
+              label={titleCase(t)}
+              value={formatScore(avg)}
+              sub={`${forType.length} runs`}
+            />
           );
         })}
       </div>
@@ -98,7 +102,12 @@ export default function EvaluationsPage() {
 
       <section>
         <h2 className="mb-3 text-base font-semibold">Recent results</h2>
-        <motion.div variants={rowContainer} initial="hidden" animate="visible" className="flex flex-col gap-2">
+        <motion.div
+          variants={rowContainer}
+          initial="hidden"
+          animate="visible"
+          className="flex flex-col gap-2"
+        >
           {recent.map((ev) => (
             <EvalRow key={ev.id} ev={ev} />
           ))}
@@ -136,7 +145,10 @@ function SummaryTile({
 function EvalRow({ ev }: { ev: EvaluationResult }) {
   const [open, setOpen] = useState(false);
   return (
-    <motion.div variants={rowItem} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
+    <motion.div
+      variants={rowItem}
+      className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]"
+    >
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}

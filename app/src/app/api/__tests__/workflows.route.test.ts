@@ -50,7 +50,11 @@ describe("POST /api/workflows", () => {
     expect(body.workflow.name).toBe("Support Ticket Triage");
     expect(body.workflow.steps).toHaveLength(3);
     expect(body.workflow.steps.map((s: { position: number }) => s.position)).toEqual([0, 1, 2]);
-    expect(body.workflow.steps.map((s: { type: string }) => s.type)).toEqual(["llm_prompt", "approval", "transform"]);
+    expect(body.workflow.steps.map((s: { type: string }) => s.type)).toEqual([
+      "llm_prompt",
+      "approval",
+      "transform",
+    ]);
   });
 
   it("assigns sequential unique positions regardless of how many steps are submitted", async () => {
@@ -58,7 +62,7 @@ describe("POST /api/workflows", () => {
       jsonReq("http://localhost/api/workflows", "POST", {
         name: "Five steps",
         steps: Array.from({ length: 5 }, (_, i) => ({ type: "transform", name: `Step ${i}`, config: {} })),
-      })
+      }),
     );
     const body = await res.json();
     const positions = body.workflow.steps.map((s: { position: number }) => s.position);
@@ -68,7 +72,7 @@ describe("POST /api/workflows", () => {
 
   it("rejects a body missing a name with 400 validation_error", async () => {
     const res = await POST(
-      jsonReq("http://localhost/api/workflows", "POST", { steps: validCreateBody.steps })
+      jsonReq("http://localhost/api/workflows", "POST", { steps: validCreateBody.steps }),
     );
     expect(res.status).toBe(400);
     const body = await res.json();
@@ -87,7 +91,7 @@ describe("POST /api/workflows", () => {
       jsonReq("http://localhost/api/workflows", "POST", {
         name: "Bad type",
         steps: [{ type: "not_a_real_type", name: "x", config: {} }],
-      })
+      }),
     );
     expect(res.status).toBe(400);
     const body = await res.json();
@@ -132,8 +136,13 @@ describe("GET /api/workflows/[id]", () => {
   });
 
   it("returns the workflow with steps in position order", async () => {
-    const created = await (await POST(jsonReq("http://localhost/api/workflows", "POST", validCreateBody))).json();
-    const res = await GET_ONE(jsonReq("http://localhost/api/workflows/x", "GET"), params(created.workflow.id));
+    const created = await (
+      await POST(jsonReq("http://localhost/api/workflows", "POST", validCreateBody))
+    ).json();
+    const res = await GET_ONE(
+      jsonReq("http://localhost/api/workflows/x", "GET"),
+      params(created.workflow.id),
+    );
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.workflow.id).toBe(created.workflow.id);
@@ -143,13 +152,15 @@ describe("GET /api/workflows/[id]", () => {
 
 describe("PUT /api/workflows/[id]", () => {
   it("replaces steps and re-derives sequential positions", async () => {
-    const created = await (await POST(jsonReq("http://localhost/api/workflows", "POST", validCreateBody))).json();
+    const created = await (
+      await POST(jsonReq("http://localhost/api/workflows", "POST", validCreateBody))
+    ).json();
     const res = await PUT(
       jsonReq("http://localhost/api/workflows/x", "PUT", {
         name: "Renamed",
         steps: [{ type: "eval", name: "Score it", config: { evaluatorType: "deterministic", checks: [] } }],
       }),
-      params(created.workflow.id)
+      params(created.workflow.id),
     );
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -160,15 +171,20 @@ describe("PUT /api/workflows/[id]", () => {
   });
 
   it("returns 404 not_found when updating a nonexistent workflow", async () => {
-    const res = await PUT(jsonReq("http://localhost/api/workflows/x", "PUT", validCreateBody), params("missing"));
+    const res = await PUT(
+      jsonReq("http://localhost/api/workflows/x", "PUT", validCreateBody),
+      params("missing"),
+    );
     expect(res.status).toBe(404);
   });
 
   it("returns 400 validation_error for an invalid update body (zero steps)", async () => {
-    const created = await (await POST(jsonReq("http://localhost/api/workflows", "POST", validCreateBody))).json();
+    const created = await (
+      await POST(jsonReq("http://localhost/api/workflows", "POST", validCreateBody))
+    ).json();
     const res = await PUT(
       jsonReq("http://localhost/api/workflows/x", "PUT", { name: "x", steps: [] }),
-      params(created.workflow.id)
+      params(created.workflow.id),
     );
     expect(res.status).toBe(400);
   });
@@ -176,10 +192,18 @@ describe("PUT /api/workflows/[id]", () => {
 
 describe("DELETE /api/workflows/[id]", () => {
   it("deletes an existing workflow", async () => {
-    const created = await (await POST(jsonReq("http://localhost/api/workflows", "POST", validCreateBody))).json();
-    const res = await DELETE(jsonReq("http://localhost/api/workflows/x", "DELETE"), params(created.workflow.id));
+    const created = await (
+      await POST(jsonReq("http://localhost/api/workflows", "POST", validCreateBody))
+    ).json();
+    const res = await DELETE(
+      jsonReq("http://localhost/api/workflows/x", "DELETE"),
+      params(created.workflow.id),
+    );
     expect(res.status).toBe(200);
-    const getRes = await GET_ONE(jsonReq("http://localhost/api/workflows/x", "GET"), params(created.workflow.id));
+    const getRes = await GET_ONE(
+      jsonReq("http://localhost/api/workflows/x", "GET"),
+      params(created.workflow.id),
+    );
     expect(getRes.status).toBe(404);
   });
 
