@@ -11,8 +11,11 @@ import { Queue, type ConnectionOptions } from "bullmq";
 // potential runtime) mismatch between the two ioredis copies.
 
 export function getRedisConnection(): ConnectionOptions {
+  const url = process.env.REDIS_URL;
+  // Startup validation already guarantees this. Never fall back to localhost.
+  if (!url) throw new Error("REDIS_URL is missing");
   return {
-    url: process.env.REDIS_URL ?? "redis://localhost:6379",
+    url,
     maxRetriesPerRequest: null,
   };
 }

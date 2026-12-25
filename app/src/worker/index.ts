@@ -3,6 +3,9 @@ import { Worker, type Job } from "bullmq";
 import { prisma } from "../lib/db";
 import { getRedisConnection, RUNS_QUEUE_NAME, type RunJobData } from "../lib/queue";
 import { executeRun } from "../lib/runner";
+import { validateConfigOrExit } from "../lib/config";
+
+validateConfigOrExit();
 
 const worker = new Worker<RunJobData>(
   RUNS_QUEUE_NAME,
