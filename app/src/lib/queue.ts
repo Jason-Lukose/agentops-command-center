@@ -1,4 +1,5 @@
 import { Queue, type RedisOptions } from "bullmq";
+import { currentRequestId, log } from "./logger";
 
 // Single Redis connection config shared by the API (producer) and the
 // worker (consumer). BullMQ requires maxRetriesPerRequest: null.
@@ -24,6 +25,8 @@ export const RUNS_QUEUE_NAME = "runs";
 
 export interface RunJobData {
   runId: string;
+  /** The web request that queued this job. Missing on jobs from older versions. */
+  requestId?: string;
 }
 
 const globalForQueue = globalThis as unknown as {
@@ -32,12 +35,15 @@ const globalForQueue = globalThis as unknown as {
 
 /** One queue, and so one Redis connection, per process. */
 export function getRunsQueue(): Queue<RunJobData> {
-  globalForQueue.runsQueue ??= new Queue<RunJobData>(RUNS_QUEUE_NAME, {
+  if (globalForQueue.runsQueue) return globalForQueue.runsQueue;
+  const queue = new Queue<RunJobData>(RUNS_QUEUE_NAME, {
     // A web request must fail fast when Redis is down, so commands are not
     // held back until it returns. The worker keeps the patient defaults.
     connection: { ...getRedisConnection(), enableOfflineQueue: false },
   });
-  return globalForQueue.runsQueue;
+  queue.on("error", (err) => log.error("queue connection error", { err }));
+  globalForQueue.runsQueue = queue;
+  return queue;
 }
 
 const REDIS_TIMEOUT_MS = 2_000;
@@ -59,5 +65,9 @@ export async function pingQueue(): Promise<void> {
 
 /** Enqueues a run for the worker to (re)pick up. */
 export async function enqueueRun(runId: string): Promise<void> {
-  await getRunsQueue().add("run", { runId }, { removeOnComplete: 100, removeOnFail: 100 });
+  await getRunsQueue().add(
+    "run",
+    { runId, requestId: currentRequestId() },
+    { removeOnComplete: 100, removeOnFail: 100 },
+  );
 }

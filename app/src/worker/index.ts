@@ -2,6 +2,7 @@ import "dotenv/config";
 import { Worker, type Job } from "bullmq";
 import { prisma } from "../lib/db";
 import { getRedisConnection, RUNS_QUEUE_NAME, type RunJobData } from "../lib/queue";
+import { log, withLogContext } from "../lib/logger";
 import { executeRun } from "../lib/runner";
 import { validateConfigOrExit } from "../lib/config";
 
@@ -12,12 +13,12 @@ const worker = new Worker<RunJobData>(
   async (job: Job<RunJobData>) => {
     const { runId } = job.data;
     try {
-      await executeRun(runId, { prisma });
+      await withLogContext({ requestId: job.data.requestId }, () => executeRun(runId, { prisma }));
     } catch (err) {
       // Defensive top-level guard: executeRun handles its own step-level
       // errors, but if something unexpected escapes it we still want the
       // run to land in a terminal, visible state rather than hang forever.
-      console.error(`worker: unhandled error executing run ${runId}:`, err);
+      log.error("unhandled error executing run", { runId, err });
       await prisma.run
         .update({
           where: { id: runId },
@@ -28,7 +29,7 @@ const worker = new Worker<RunJobData>(
           },
         })
         .catch((updateErr) => {
-          console.error(`worker: failed to mark run ${runId} as failed after unhandled error:`, updateErr);
+          log.error("failed to mark run as failed", { runId, err: updateErr });
         });
       throw err;
     }
@@ -37,17 +38,19 @@ const worker = new Worker<RunJobData>(
 );
 
 worker.on("completed", (job) => {
-  console.log(`worker: run ${job.data.runId} job completed`);
+  log.info("job finished", { runId: job.data.runId, requestId: job.data.requestId });
 });
 
 worker.on("failed", (job, err) => {
-  console.error(`worker: run ${job?.data.runId} job failed:`, err.message);
+  log.error("job failed", { runId: job?.data.runId, requestId: job?.data.requestId, err });
 });
 
-console.log("worker: listening on queue", RUNS_QUEUE_NAME);
+worker.on("error", (err) => log.error("worker connection error", { err }));
+
+log.info("worker started");
 
 async function shutdown(signal: string) {
-  console.log(`worker: received ${signal}, shutting down gracefully...`);
+  log.info("worker shutting down", { signal });
   await worker.close();
   await prisma.$disconnect();
   process.exit(0);

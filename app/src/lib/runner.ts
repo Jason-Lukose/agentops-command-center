@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { log, withLogContext } from "./logger";
 import { runExecutor, isRetryable } from "./executors";
 import { persistEvaluationResult } from "./evaluators";
 import { getProvider } from "./providers";
@@ -30,13 +31,17 @@ export interface RunnerDeps {
  * config templates (see src/lib/template.ts), which executors resolve
  * against the full prior-output list, not just the immediate predecessor.
  */
-export async function executeRun(runId: string, deps: RunnerDeps): Promise<void> {
+export function executeRun(runId: string, deps: RunnerDeps): Promise<void> {
+  return withLogContext({ runId }, () => executeRunSteps(runId, deps));
+}
+
+async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<void> {
   const { prisma } = deps;
   const provider = deps.provider ?? getProvider();
 
   const run = await prisma.run.findUnique({ where: { id: runId } });
   if (!run) {
-    console.error(`runner: run ${runId} not found`);
+    log.error("run not found");
     return;
   }
   if (TERMINAL_RUN_STATUSES.has(run.status)) {
@@ -82,7 +87,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     // The run reached a terminal status (e.g. canceled) between our initial
     // load and this write — most likely the worker-start/cancel TOCTOU race.
     // Bail out without resurrecting it.
-    console.warn(`runner: run ${runId} left terminal status before start-running write; aborting`);
+    log.warn("run already finished; not starting it");
     return;
   }
 
@@ -135,6 +140,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
         const transient = err instanceof ProviderTransientError;
         if (transient && isRetryable(step.type) && attempt < MAX_RETRIES) {
           retryCount += 1;
+          log.warn("step retrying", { stepId: step.id, stepType: step.type, attempt: retryCount, err });
           continue;
         }
         outcome = {
@@ -163,6 +169,15 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
         tokensOut: result.tokensOut ?? null,
         costEstimate: result.costEstimate ?? null,
       },
+    });
+
+    // The error text can quote run data, so it stays in the trace, not the log.
+    log.info("step finished", {
+      stepId: step.id,
+      stepType: step.type,
+      position: step.position,
+      status: result.status,
+      durationMs: latencyMs,
     });
 
     if (
@@ -197,7 +212,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
         data: { status: "awaiting_approval" },
       });
       if (guarded.count === 0) {
-        console.warn(`runner: run ${runId} already terminal; skipping awaiting_approval write`);
+        log.warn("run already finished; skipping awaiting_approval");
       }
       return; // Job completes cleanly; resume is driven by approve/reject.
     }
@@ -221,7 +236,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
         },
       });
       if (guarded.count === 0) {
-        console.warn(`runner: run ${runId} already terminal; skipping failed write`);
+        log.warn("run already finished; skipping failed");
+      } else {
+        log.info("run finished", { status: "failed" });
       }
       return;
     }
@@ -241,7 +258,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     },
   });
   if (guarded.count === 0) {
-    console.warn(`runner: run ${runId} already terminal; skipping succeeded write`);
+    log.warn("run already finished; skipping succeeded");
+  } else {
+    log.info("run finished", { status: "succeeded" });
   }
 }
 

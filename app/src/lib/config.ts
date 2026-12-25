@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { log } from "./logger";
 
 // Every setting the web and worker processes need, checked once at startup.
 // Error messages name the variable and the problem, never the value: a bad
@@ -68,12 +69,12 @@ export function parseConfig(env: Env): AppConfig {
   throw new ConfigError(problems);
 }
 
-/** For process startup: prints a clear error and exits if anything is wrong. */
+/** For process startup: logs a clear error and exits if anything is wrong. */
 export function validateConfigOrExit(env: Env = process.env): AppConfig {
   try {
     return parseConfig(env);
   } catch (err) {
-    console.error(err instanceof ConfigError ? err.message : "Invalid configuration");
+    log.error("invalid configuration", err instanceof ConfigError ? { problems: err.problems } : { err });
     process.exit(1);
   }
 }

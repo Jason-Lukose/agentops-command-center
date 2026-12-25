@@ -18,9 +18,11 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 
 export const prisma =
   globalForPrisma.prisma ??
+  // Off in production: Prisma prints query arguments, which hold run data.
+  // Errors are still thrown, and our logger records them without arguments.
   new PrismaClient({
     adapter,
-    log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
+    log: process.env.NODE_ENV === "development" ? ["warn", "error"] : [],
   });
 
 if (process.env.NODE_ENV !== "production") {

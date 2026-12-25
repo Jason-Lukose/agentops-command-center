@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ApiError, withErrorHandling, zodErrorResponse } from "@/lib/errors";
 import { runCreateSchema, runListQuerySchema } from "@/lib/validation/schemas";
+import { log } from "@/lib/logger";
 import { enqueueRun } from "@/lib/queue";
 import { assertQueueAvailable } from "@/lib/queueGuard";
 import type { RunCreateResponse, RunListResponse } from "@/lib/types";
@@ -47,7 +48,7 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
   } catch (err) {
     // The run row exists but couldn't be enqueued — surface this clearly
     // rather than silently leaving it stuck in "queued" forever.
-    console.error(`Failed to enqueue run ${run.id}:`, err);
+    log.error("failed to enqueue run", { runId: run.id, err });
     throw new ApiError("internal_error", "Run created but failed to enqueue for execution");
   }
 
