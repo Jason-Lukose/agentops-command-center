@@ -43,7 +43,7 @@ Versions come from each project's GitHub releases, npm, or official docs on 2026
 2. **"Latest everything" does not work together.** KEDA does not list Kubernetes 1.37 or 1.38 as supported yet.
 3. **The ingress-nginx note is correct.** The repository is now archived.
 4. **The Bitnami note is correct.** Free images are limited to `latest` tags, which cannot be pinned by version.
-5. **The Groq preset in `.env.example` is dead.** `llama-3.3-70b-versatile` was shut down on 2026-08-16. Fixed in 1.1.
+5. **The Groq and OpenRouter presets in `.env.example` are dead.** Groq shut down `llama-3.3-70b-versatile` on 2026-08-16, and OpenRouter no longer lists the free Llama 3.3 model. Fixed in 1.1; the replacements are listed by each provider but have not been called.
 
 ### Free-tier limits
 
