@@ -144,6 +144,11 @@ const ARTICLES = [
 // -----------------------------------------------------------------------------
 
 async function main() {
+  // Seeding deletes everything first, so a restart must not reseed used data.
+  if (process.env.SEED_ONLY_IF_EMPTY && (await prisma.workflow.count()) > 0) {
+    console.log("Database already has workflows; not seeding.");
+    return;
+  }
   console.log("Seeding database...");
 
   // Wipe in FK-safe order (children first). Dev-only DB — see DATA_MODEL.md.

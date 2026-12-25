@@ -62,7 +62,7 @@ Design a multi-step agent workflow, run it against a mock LLM/tool provider, wat
                           └───────────────────────────────────────────┘
 ```
 
-One Next.js package (`app/`) is the single deployable unit. `npm run dev` and `npm run worker` are two entrypoints into the same codebase, sharing one Prisma client and one `.env`. Docker Compose runs only the stateful services (Postgres, Redis) — the app and worker run on the host.
+One Next.js package (`app/`) is the single deployable unit. `npm run dev` and `npm run worker` are two entrypoints into the same codebase, sharing one Prisma client and one `.env`. For development, Docker Compose runs only Postgres and Redis, and the app and worker run on the host. With `--profile app`, everything runs in containers.
 
 ## Tech stack
 
@@ -72,13 +72,23 @@ One Next.js package (`app/`) is the single deployable unit. `npm run dev` and `n
 | Backend | Next.js Route Handlers, Zod validation at every request boundary |
 | Data | PostgreSQL 16 + Prisma (typed client, migrations) |
 | Queue | Redis 7 + BullMQ |
-| Worker | `tsx src/worker/index.ts` — second entrypoint, same package |
-| Tests | Vitest (135 unit/integration tests) + Playwright e2e |
-| Local infra | Docker Compose (Postgres + Redis only) |
+| Worker | Second entrypoint, same package: `tsx` in development, one bundled file in its image |
+| Tests | Vitest unit and integration tests + Playwright e2e |
+| Local infra | Docker Compose |
 
 ## Quickstart
 
-Requires Docker, Node.js, and npm. No API keys, no signup, no paid services.
+No API keys, no signup, no paid services.
+
+**Run the whole app with one command.** Needs only Docker:
+
+```bash
+cd app && docker compose --profile app up --build
+```
+
+Then open **http://localhost:3000**. Sample data is added the first time only.
+
+**Develop locally.** Needs Docker, Node.js 22 or newer, and npm:
 
 ```bash
 cd app
@@ -114,20 +124,22 @@ Total: dashboard → trace → run → approve → evaluations, no API keys, rou
 
 ## Testing
 
-135 tests across the runner, all 5 step executors, all 3 evaluators, the mock provider, and the API routes (workflows, runs, approve/reject, dashboard):
-
 ```bash
-npm test          # vitest run — 135/135 passing
-npx tsc --noEmit  # clean
-npm run lint      # clean
-npm run build     # production build succeeds
-npm run test:e2e  # Playwright: the full demo path against the live local stack
+npm test                         # unit tests, no services needed
+npm run test:integration         # real Postgres, Redis, and worker processes (needs Docker, about 1 minute)
+npm run typecheck && npm run lint && npm run format:check
+npm run test:e2e                 # Playwright demo path, against a running app
+./scripts/check-images.sh        # images: non-root, read-only, no secrets
+./scripts/check-web-shutdown.sh  # a request in flight survives SIGTERM
+./scripts/smoke.sh               # full stack from empty volumes (uses port 3000)
 ```
 
 ## Limitations
 
 - **Mock provider by default.** `PROVIDER_MODE=mock` runs the whole demo with zero API keys. A real provider is shipped and live-verified: set `PROVIDER_MODE=live` plus the `LLM_*` vars (see `.env.example` — free-tier presets for Google Gemini, Groq, and OpenRouter; verified end-to-end on Gemini `gemini-flash-lite-latest`, including real classification JSON, context-aware drafts, and real rubric judge scores). Your key lives in `.env` and is never committed.
 - **No authentication.** Single local user, no accounts, no multi-tenancy — by design, not an oversight. Not intended for public/internet deployment as-is.
+- **Steps are at-least-once.** A normal restart never repeats a step. If a worker is killed outright, the interrupted step runs again after 30 to 60 seconds.
+- **Startup banners are plain text.** Everything the app logs is JSON, but Next.js prints a few lines of its own when it starts.
 - **Polling, not WebSockets.** The trace viewer polls `GET /api/runs/{id}` every 2 seconds until the run reaches a terminal status. Fine for one local viewer; would need a realtime transport for many concurrent viewers.
 - **Dark mode only.** Light mode was deferred to keep the design system scope small for the MVP.
 - **Token/cost figures are placeholders.** They're computed estimates from the mock provider, not billed values.

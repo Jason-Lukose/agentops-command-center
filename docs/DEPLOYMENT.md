@@ -31,7 +31,13 @@ volumes:
 |---|---|---|
 | `DATABASE_URL` | Prisma → Postgres | `postgresql://agentops:agentops@localhost:5433/agentops` (matches compose — host port 5433) |
 | `REDIS_URL` | BullMQ → Redis | `redis://localhost:6379` |
-| `PROVIDER_MODE` | Selects LLM/judge provider | `mock` (default, no key, $0). Any other value needs real keys → human checkpoint |
+| `PROVIDER_MODE` | Selects LLM/judge provider. Required | `mock` (no key, $0). Any other value needs real keys → human checkpoint |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Required when `PROVIDER_MODE` is `live` | See `.env.example` |
+| `STEP_TIMEOUT_SECONDS` | Total time for one step, including retries | Optional, default 60 |
+| `LLM_MAX_OUTPUT_TOKENS` | Most tokens per model answer | Optional, default 1024 |
+| `WORKER_HEALTH_PORT` | Worker health endpoints | Optional, default 8081 |
+
+Both processes check these at startup and exit with a list of problems if any are missing or invalid.
 
 Never commit `.env`. `.env` is gitignored; `.env.example` holds placeholder values only.
 
@@ -41,6 +47,7 @@ cd app
 cp .env.example .env
 docker compose up -d
 npm install
+npm run db:generate
 npx prisma migrate dev
 npm run db:seed
 npm run dev      # terminal 1  → http://localhost:3000

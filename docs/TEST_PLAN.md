@@ -12,6 +12,9 @@ npm test -- --watch    # watch mode
 npm run test:e2e       # Playwright, one golden path (see "Playwright e2e" section below)
 ```
 
+## Integration and container tests (added 2026-12-25)
+`npm run test:integration` runs `app/integration/*.itest.ts` against real PostgreSQL, Redis, and worker processes in throwaway containers on their own ports. `app/scripts/check-images.sh`, `check-web-shutdown.sh`, and `smoke.sh` test the built images. `docs/ACCEPTANCE.md` maps each requirement to its test.
+
 ## Test Strategy
 | Area | Type | Priority | Notes |
 |---|---|---|---|

@@ -1,3 +1,8 @@
+x-app-env: &app-env
+  DATABASE_URL: postgresql://agentops:agentops@postgres:5432/agentops
+  REDIS_URL: redis://redis:6379
+  PROVIDER_MODE: mock
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -27,6 +32,55 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # The full app in containers: docker compose --profile app up --build
+  # Without the profile, only the databases start, for local development.
+  setup:
+    profiles: [app]
+    build: { context: ., target: build }
+    command: sh -c "npx prisma migrate deploy && npm run db:seed"
+    environment:
+      <<: *app-env
+      SEED_ONLY_IF_EMPTY: "1"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    profiles: [app]
+    build: { context: ., target: web }
+    environment: *app-env
+    ports: ["3000:3000"]
+    read_only: true
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 2s
+      timeout: 4s
+      retries: 20
+
+  worker:
+    profiles: [app]
+    build: { context: ., target: worker }
+    environment: *app-env
+    read_only: true
+    stop_grace_period: 75s # The step limit plus 15 seconds. See ADR 0002.
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/health/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 2s
+      timeout: 4s
+      retries: 20
 
 volumes:
   agentops_pgdata:

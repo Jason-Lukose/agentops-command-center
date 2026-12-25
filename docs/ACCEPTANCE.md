@@ -6,11 +6,11 @@ Rules G-09 to G-14 and G-16 to G-17 are added in the milestone that first needs 
 
 | ID | Requirement | Milestone | Check | Status |
 |---|---|---|---|---|
-| K-01 | Separate web and worker from pinned, non-root images | 1 | scripts/check-images.sh | Pending |
-| K-02 | Liveness checks the process, readiness checks dependencies | 1 | health integration tests | Pending |
-| K-03 | Graceful SIGTERM for web and worker | 1 | shutdown integration test, scripts/check-web-shutdown.sh | Pending |
-| K-04 | Configuration validated at startup | 1 | config unit tests, process start check | Pending |
-| K-05 | Structured JSON logs, no secrets or prompts | 1 | logger unit tests | Pending |
+| K-01 | Separate web and worker from pinned, non-root images | 1 | `scripts/check-images.sh` | **Passed** [2026-12-25](results/2026-12-25-milestone-1.md) |
+| K-02 | Liveness checks the process, readiness checks dependencies | 1 | `integration/health.itest.ts` | **Passed** [2026-12-25](results/2026-12-25-milestone-1.md) |
+| K-03 | Graceful SIGTERM for web and worker | 1 | `integration/shutdown.itest.ts`, `scripts/check-web-shutdown.sh` | **Passed** [2026-12-25](results/2026-12-25-milestone-1.md) |
+| K-04 | Configuration validated at startup | 1 | `config.test.ts`; processes started without settings (1.4) | **Passed** [2026-12-25](results/2026-12-25-milestone-1.md) |
+| K-05 | Structured JSON logs, no secrets or prompts | 1 | `logger.test.ts`; `scripts/smoke.sh` checks the shared request ID | **Passed** [2026-12-25](results/2026-12-25-milestone-1.md) |
 | K-06 | One helm install produces a working system | 2 | To be defined | Pending |
 | K-07 | Bundled and external databases | 2 | To be defined | Pending |
 | K-08 | Values schema rejects invalid settings | 2 | To be defined | Pending |
@@ -29,8 +29,8 @@ Rules G-09 to G-14 and G-16 to G-17 are added in the milestone that first needs 
 | K-25 | RUNBOOK.md | 4 | To be defined | Pending |
 | K-26 | Failure exercise and root-cause analysis | 4 | To be defined | Pending |
 | G-01 | CLAUDE.md current at each milestone | all | manual check at milestone end | Pending |
-| G-02 | Runs from a clean clone with one documented command | 1 | clean-clone check | Pending |
-| G-03 | CI on every pull request | 1 | CI run | Pending |
-| G-05 | No secrets in Git, scanner in CI | 1 | gitleaks job | Pending |
+| G-02 | Runs from a clean clone with one documented command | 1 | `scripts/smoke.sh`; README quick start in a fresh clone (1.1) | **Passed** [2026-12-25](results/2026-12-25-milestone-1.md) |
+| G-03 | CI on every pull request | 1 | CI run on a pull request | Pending: replayed locally on Linux, not yet run on GitHub |
+| G-05 | No secrets in Git, scanner in CI | 1 | gitleaks job | History scanned locally, clean. CI run pending |
 | G-07 | ADRs for major choices | all | docs/adr/ | Pending |
-| G-15 | LLM token limit, timeout, maximum steps | 1 | limits unit tests | Pending |
+| G-15 | LLM token limit, timeout, maximum steps | 1 | `limits.test.ts` | **Passed** [2026-12-25](results/2026-12-25-milestone-1.md) |
