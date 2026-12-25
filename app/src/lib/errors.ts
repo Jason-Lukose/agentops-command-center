@@ -7,6 +7,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   not_found: 404,
   invalid_state: 409,
   internal_error: 500,
+  unavailable: 503,
 };
 
 export class ApiError extends Error {

@@ -9,7 +9,10 @@ const dbMock = vi.hoisted(() => ({ prisma: {} as Record<string, unknown> }));
 vi.mock("@/lib/db", () => ({ prisma: dbMock.prisma }));
 
 const queueMock = vi.hoisted(() => ({ enqueueRun: vi.fn(async () => {}) }));
-vi.mock("@/lib/queue", () => ({ enqueueRun: queueMock.enqueueRun }));
+vi.mock("@/lib/queue", () => ({
+  enqueueRun: queueMock.enqueueRun,
+  pingQueue: async () => {},
+}));
 
 import { POST as approve } from "@/app/api/runs/[id]/approve/route";
 

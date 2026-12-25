@@ -7,7 +7,7 @@
 - Base path: `/api`. JSON in / JSON out. Plural resource nouns. No versioning (single local consumer).
 - Every request body/query is validated with **zod** at the handler boundary.
 - Error envelope (all non-2xx): `{ "error": { "code": "<stable_string>", "message": "<human readable>", "details"?: <json> } }`.
-  Codes: `validation_error` (400), `not_found` (404), `invalid_state` (409), `internal_error` (500).
+  Codes: `validation_error` (400), `not_found` (404), `invalid_state` (409), `internal_error` (500), `unavailable` (503: Redis is unreachable, nothing was saved, retry later).
   `details` is present only on `validation_error` responses (the flattened Zod error) and omitted otherwise — `internal_error` never includes `details` or a stack trace.
 - No auth (single-user local MVP).
 - Timestamps are ISO strings. IDs are cuid strings.

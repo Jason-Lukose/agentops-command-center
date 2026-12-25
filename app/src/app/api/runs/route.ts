@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { ApiError, withErrorHandling, zodErrorResponse } from "@/lib/errors";
 import { runCreateSchema, runListQuerySchema } from "@/lib/validation/schemas";
 import { enqueueRun } from "@/lib/queue";
+import { assertQueueAvailable } from "@/lib/queueGuard";
 import type { RunCreateResponse, RunListResponse } from "@/lib/types";
 
 export const GET = withErrorHandling(async (req: NextRequest) => {
@@ -33,6 +34,8 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
 
   const workflow = await prisma.workflow.findUnique({ where: { id: workflowId } });
   if (!workflow) throw new ApiError("not_found", `Workflow ${workflowId} not found`);
+
+  await assertQueueAvailable();
 
   const run = await prisma.run.create({
     data: { workflowId, status: "queued", input: input as object },

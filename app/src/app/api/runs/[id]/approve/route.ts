@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { ApiError, withErrorHandling, zodErrorResponse } from "@/lib/errors";
 import { approvalActionSchema } from "@/lib/validation/schemas";
 import { enqueueRun } from "@/lib/queue";
+import { assertQueueAvailable } from "@/lib/queueGuard";
 import type { RunActionResponse } from "@/lib/types";
 
 interface RouteParams {
@@ -31,6 +32,8 @@ export const POST = withErrorHandling(async (req: NextRequest, { params }: Route
       `Run ${id} is awaiting_approval but has no pending approval step execution`,
     );
   }
+
+  await assertQueueAvailable();
 
   const run = await prisma.$transaction(async (tx) => {
     await tx.stepExecution.update({

@@ -21,7 +21,7 @@ export type JsonValue = string | number | boolean | null | { [key: string]: Json
 // Error envelope — docs/API_SPEC.md "Conventions"
 // ---------------------------------------------------------------------------
 
-export type ErrorCode = "validation_error" | "not_found" | "invalid_state" | "internal_error";
+export type ErrorCode = "validation_error" | "not_found" | "invalid_state" | "unavailable" | "internal_error";
 
 export interface ErrorResponse {
   error: {

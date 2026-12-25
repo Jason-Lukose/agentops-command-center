@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: ["format:check", lint, typecheck, test, build]
+        check: ["format:check", lint, typecheck, test, "test:integration", build]
     defaults:
       run:
         working-directory: app
