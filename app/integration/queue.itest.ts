@@ -5,8 +5,10 @@ import { prisma } from "@/lib/db";
 import { enqueueRun } from "@/lib/queue";
 import { POST as startRun } from "@/app/api/runs/route";
 import { POST as approveRun } from "@/app/api/runs/[id]/approve/route";
-import { compose, testEnv } from "./env";
+import { outageProxy, selectRedisDb, type OutageProxy } from "./env";
 
+const redisUrl = selectRedisDb(1);
+let redis: OutageProxy;
 let workflowId: string;
 
 function post(body: unknown) {
@@ -24,6 +26,8 @@ async function timed(call: Promise<Response>) {
 }
 
 beforeAll(async () => {
+  redis = await outageProxy(redisUrl);
+  process.env.REDIS_URL = redis.url;
   const workflow = await prisma.workflow.create({
     data: { name: "queue test", steps: { create: [{ position: 0, type: "approval", name: "Review" }] } },
     include: { steps: true },
@@ -36,7 +40,7 @@ afterAll(() => prisma.$disconnect());
 describe("queue connection", () => {
   it("does not open a new Redis connection for every enqueue in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    const admin = new Redis(testEnv.REDIS_URL);
+    const admin = new Redis(redisUrl);
     const connections = async () =>
       String(await admin.client("LIST"))
         .trim()
@@ -53,15 +57,15 @@ describe("queue connection", () => {
 });
 
 describe("with Redis down", () => {
-  beforeAll(() => void compose("stop", "-t", "1", "redis"));
-  afterAll(() => void compose("up", "-d", "--wait", "redis"));
+  beforeAll(() => redis.down());
+  afterAll(() => redis.up());
 
   it("refuses to start a run within 3 seconds and creates no row", async () => {
-    const before = await prisma.run.count();
+    const before = await prisma.run.count({ where: { workflowId } });
     const { response, ms } = await timed(startRun(post({ workflowId })));
     expect(response.status).toBe(503);
     expect(ms).toBeLessThan(3_000);
-    expect(await prisma.run.count()).toBe(before);
+    expect(await prisma.run.count({ where: { workflowId } })).toBe(before);
   });
 
   it("refuses an approval within 3 seconds and leaves the run awaiting approval", async () => {

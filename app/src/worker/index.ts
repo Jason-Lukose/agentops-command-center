@@ -1,19 +1,25 @@
 import "dotenv/config";
-import { Worker, type Job } from "bullmq";
+import { WaitingError, Worker, type Job } from "bullmq";
 import { prisma } from "../lib/db";
 import { getRedisConnection, RUNS_QUEUE_NAME, type RunJobData } from "../lib/queue";
 import { log, withLogContext } from "../lib/logger";
-import { executeRun } from "../lib/runner";
+import { executeRun, type RunOutcome } from "../lib/runner";
 import { validateConfigOrExit } from "../lib/config";
+import { stepTimeoutMs } from "../lib/limits";
 
 validateConfigOrExit();
 
+const shutdownRequest = new AbortController();
+
 const worker = new Worker<RunJobData>(
   RUNS_QUEUE_NAME,
-  async (job: Job<RunJobData>) => {
+  async (job: Job<RunJobData>, token) => {
     const { runId } = job.data;
+    let outcome: RunOutcome;
     try {
-      await withLogContext({ requestId: job.data.requestId }, () => executeRun(runId, { prisma }));
+      outcome = await withLogContext({ requestId: job.data.requestId }, () =>
+        executeRun(runId, { prisma, shutdown: shutdownRequest.signal }),
+      );
     } catch (err) {
       // Defensive top-level guard: executeRun handles its own step-level
       // errors, but if something unexpected escapes it we still want the
@@ -33,6 +39,12 @@ const worker = new Worker<RunJobData>(
         });
       throw err;
     }
+    if (outcome === "interrupted") {
+      // Same job, back in the queue in one atomic step. WaitingError tells
+      // BullMQ that this is neither a success nor a failure.
+      await job.moveToWait(token);
+      throw new WaitingError();
+    }
   },
   { connection: getRedisConnection(), concurrency: 1 },
 );
@@ -49,9 +61,20 @@ worker.on("error", (err) => log.error("worker connection error", { err }));
 
 log.info("worker started");
 
+// If a step ignores its time limit, exit anyway. BullMQ then treats the job as
+// stalled and gives it to another worker. Kubernetes must wait longer than this.
+const FORCE_EXIT_MS = stepTimeoutMs() + 5_000;
+
 async function shutdown(signal: string) {
+  if (shutdownRequest.signal.aborted) return;
   log.info("worker shutting down", { signal });
-  await worker.close();
+  shutdownRequest.abort();
+  setTimeout(() => {
+    log.error("shutdown took too long; exiting");
+    process.exit(1);
+  }, FORCE_EXIT_MS).unref();
+
+  await worker.close(); // Takes no new jobs and waits for the current one.
   await prisma.$disconnect();
   process.exit(0);
 }

@@ -15,9 +15,14 @@ const TERMINAL_RUN_STATUSES = new Set<RunStatus>(["succeeded", "failed", "cancel
 const TERMINAL_RUN_STATUS_LIST: RunStatus[] = Array.from(TERMINAL_RUN_STATUSES);
 const DONE_STEP_STATUSES = new Set(["succeeded", "skipped"]);
 
+/** "interrupted" means the worker is stopping and the run still has steps to do. */
+export type RunOutcome = "interrupted" | void;
+
 export interface RunnerDeps {
   prisma: PrismaClient;
   provider?: Provider;
+  /** Aborted when the worker is asked to stop. */
+  shutdown?: AbortSignal;
   /** Overrides STEP_TIMEOUT_SECONDS, for tests. */
   stepTimeoutMs?: number;
 }
@@ -34,11 +39,11 @@ export interface RunnerDeps {
  * config templates (see src/lib/template.ts), which executors resolve
  * against the full prior-output list, not just the immediate predecessor.
  */
-export function executeRun(runId: string, deps: RunnerDeps): Promise<void> {
+export function executeRun(runId: string, deps: RunnerDeps): Promise<RunOutcome> {
   return withLogContext({ runId }, () => executeRunSteps(runId, deps));
 }
 
-async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<void> {
+async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<RunOutcome> {
   const { prisma } = deps;
   const provider = deps.provider ?? getProvider();
   const timeLimitMs = deps.stepTimeoutMs ?? stepTimeoutMs();
@@ -117,6 +122,7 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<void> {
       // the run on the pass that produced it.
       break;
     }
+    if (deps.shutdown?.aborted) return handBack(prisma, runId);
 
     const resolvedInput: JsonValue =
       i === 0 ? (run.input as JsonValue) : (priorOutputs[priorOutputs.length - 1] ?? null);
@@ -157,6 +163,11 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<void> {
       } catch (err) {
         const transient = err instanceof ProviderTransientError && !timeLimit.aborted;
         if (transient && isRetryable(step.type) && attempt < MAX_RETRIES) {
+          if (deps.shutdown?.aborted) {
+            // Leave the remaining attempts to the next worker.
+            await prisma.stepExecution.update({ where: { id: execution.id }, data: { status: "pending" } });
+            return handBack(prisma, runId);
+          }
           retryCount += 1;
           log.warn("step retrying", { stepId: step.id, stepType: step.type, attempt: retryCount, err });
           continue;
@@ -280,6 +291,13 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<void> {
   } else {
     log.info("run finished", { status: "succeeded" });
   }
+}
+
+/** Shows the run as queued again. The worker returns its job to the queue. */
+async function handBack(prisma: PrismaClient, runId: string): Promise<RunOutcome> {
+  await prisma.run.updateMany({ where: { id: runId, status: "running" }, data: { status: "queued" } });
+  log.info("run handed back to the queue");
+  return "interrupted";
 }
 
 // Run latency = sum of step execution time. Wall-clock (finishedAt - startedAt)
