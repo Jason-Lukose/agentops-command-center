@@ -73,9 +73,10 @@ test.describe("guided demo path", () => {
     // Approve/Reject actions are revealed — the trace viewer only
     // auto-expands a step on initial mount if it's already
     // awaiting_approval/failed; a step that transitions into that status
-    // later (via polling) stays collapsed until clicked, matching the
-    // existing manual screenshot-capture script's behavior.
-    await page.getByRole("button", { name: /Human Review/ }).click();
+    // later (via polling) stays collapsed until clicked. Either can happen
+    // here, so only click when it is closed: a blind click would close it.
+    const reviewCard = page.getByRole("button", { name: /Human Review/ });
+    if ((await reviewCard.getAttribute("aria-expanded")) !== "true") await reviewCard.click();
     await page.getByRole("button", { name: "Approve" }).click();
 
     // 6. Wait for the run to reach "Succeeded" (retries can add real time).
