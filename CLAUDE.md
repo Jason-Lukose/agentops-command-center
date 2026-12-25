@@ -7,12 +7,12 @@ For platform engineers who must run AI workflow software inside their own enviro
 Milestone: 1 (Audit and harden), approved and in progress
 Done: audit of the repo, tool check, `PLAN.md`
 Next: work through the Milestone 1 tasks in `PLAN.md`
-Known issues: see "Problems found" in `docs/AUDIT.md`. The main ones are vulnerable dependencies, `.env.example` missing from Git, and no upper bound on worker shutdown
+Known issues: see "Problems found" in `docs/AUDIT.md`. The main ones are vulnerable dependencies and no upper bound on worker shutdown
 
 ## Commands
 Run from `app/`.
 
-- Setup: `docker compose up -d && npm install && npx prisma migrate dev && npm run db:seed` (needs `app/.env`; `.env.example` is not in Git until task 1.1)
+- Setup: `cp .env.example .env && docker compose up -d --wait && npm install && npm run db:generate && npx prisma migrate dev && npm run db:seed`
 - Run: `npm run dev` and, in a second terminal, `npm run worker`
 - Test: `npm test`. End to end, with the stack running: `npm run test:e2e`
 - Lint: `npm run lint && npx tsc --noEmit`

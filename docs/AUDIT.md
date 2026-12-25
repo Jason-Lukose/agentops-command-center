@@ -23,6 +23,7 @@ Date: 2026-12-25. Commit audited: `affe47d`. Nothing was changed before this was
 | # | Problem | Basis | Handled in |
 |---|---|---|---|
 | F1 | `app/.env.example` was never committed, because `app/.gitignore` ignores `.env*`. The README quick start fails on a clean clone | Verified | 1.1 |
+| F9 | A fresh install has no Prisma client, because Prisma 7 no longer generates it during `migrate dev`. Seeding fails. Found by the clean-clone test in 1.1 | Verified | 1.1 |
 | F2 | Production dependencies: 2 critical, 11 high, 8 moderate advisories. Next.js 16.2.10 is affected by several RCE and SSRF advisories | Verified (`npm audit`) | 1.2 |
 | F3 | A missing `REDIS_URL` silently becomes `localhost:6379`. `DATABASE_URL` is not checked | Read | 1.4 |
 | F4 | In production, `getRunsQueue()` creates a new queue connection on every enqueue, because it caches only outside production | Read | 1.5 |

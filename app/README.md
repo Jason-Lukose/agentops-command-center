@@ -83,8 +83,9 @@ Requires Docker, Node.js, and npm. No API keys, no signup, no paid services.
 ```bash
 cd app
 cp .env.example .env
-docker compose up -d              # postgres:16 on host 5433, redis:7 on 6379
+docker compose up -d --wait       # postgres:16 on host 5433, redis:7 on 6379
 npm install
+npm run db:generate               # builds the typed Prisma client
 npx prisma migrate dev            # creates the schema
 npm run db:seed                   # 2 sample workflows + ~16 historical runs/traces/evals
 npm run dev                       # terminal 1 — Next.js on :3000
