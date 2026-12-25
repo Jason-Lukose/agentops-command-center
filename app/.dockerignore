@@ -1,0 +1,12 @@
+# Allow list: anything not named here never reaches a build, .env included.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!postcss.config.mjs
+!prisma.config.ts
+!prisma
+!public
+!src
+**/__tests__
