@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { stepTimeoutMs } from "./limits";
 import { log, withLogContext } from "./logger";
 import { runExecutor, isRetryable } from "./executors";
 import { persistEvaluationResult } from "./evaluators";
@@ -17,6 +18,8 @@ const DONE_STEP_STATUSES = new Set(["succeeded", "skipped"]);
 export interface RunnerDeps {
   prisma: PrismaClient;
   provider?: Provider;
+  /** Overrides STEP_TIMEOUT_SECONDS, for tests. */
+  stepTimeoutMs?: number;
 }
 
 /**
@@ -38,6 +41,7 @@ export function executeRun(runId: string, deps: RunnerDeps): Promise<void> {
 async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<void> {
   const { prisma } = deps;
   const provider = deps.provider ?? getProvider();
+  const timeLimitMs = deps.stepTimeoutMs ?? stepTimeoutMs();
 
   const run = await prisma.run.findUnique({ where: { id: runId } });
   if (!run) {
@@ -123,21 +127,35 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<void> {
       data: { status: "running", input: (resolvedInput ?? Prisma.JsonNull) as Prisma.InputJsonValue },
     });
 
+    // One time limit covers every attempt. The provider gets the signal so it can
+    // cancel its request; the race below holds even if it ignores the signal.
+    const timeLimit = AbortSignal.timeout(timeLimitMs);
+    const timedOut = new Promise<never>((_, reject) => {
+      timeLimit.addEventListener("abort", () =>
+        reject(new Error(`Step passed its time limit of ${timeLimitMs / 1000} seconds`)),
+      );
+    });
+    timedOut.catch(() => {}); // Also fires after a step that finished in time.
+    const limitedProvider: Provider = {
+      complete: (req) => provider.complete({ ...req, signal: timeLimit }),
+    };
+
     let retryCount = 0;
     let outcome: Awaited<ReturnType<typeof runExecutor>> | undefined;
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
-        outcome = await runExecutor(step.type, {
+        const attempted = runExecutor(step.type, {
           input: resolvedInput,
           config: step.config as JsonValue,
           priorOutputs,
           runInput: run.input as JsonValue,
-          provider,
+          provider: limitedProvider,
         });
+        outcome = await Promise.race([attempted, timedOut]);
         break;
       } catch (err) {
-        const transient = err instanceof ProviderTransientError;
+        const transient = err instanceof ProviderTransientError && !timeLimit.aborted;
         if (transient && isRetryable(step.type) && attempt < MAX_RETRIES) {
           retryCount += 1;
           log.warn("step retrying", { stepId: step.id, stepType: step.type, attempt: retryCount, err });

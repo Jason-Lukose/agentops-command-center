@@ -128,6 +128,8 @@ export interface ProviderCompletionRequest {
   prompt: string;
   model?: string;
   temperature?: number;
+  /** Aborted when the step runs out of time. */
+  signal?: AbortSignal;
 }
 
 export interface ProviderCompletionResult {

@@ -23,9 +23,16 @@ function url(protocols: string[]) {
 
 const required = z.string({ error: "is missing" });
 
+const positiveInteger = z
+  .string()
+  .regex(/^[1-9]\d{0,5}$/, { error: "must be a whole number from 1 to 999999" })
+  .optional();
+
 const base = {
   DATABASE_URL: url(["postgresql", "postgres"]),
   REDIS_URL: url(["redis", "rediss"]),
+  STEP_TIMEOUT_SECONDS: positiveInteger,
+  LLM_MAX_OUTPUT_TOKENS: positiveInteger,
 };
 
 const configSchema = z.discriminatedUnion(

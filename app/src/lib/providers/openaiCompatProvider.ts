@@ -17,6 +17,8 @@ export interface OpenAiCompatProviderOptions {
   apiKey: string;
   /** Default model id, e.g. "llama-3.3-70b-versatile". Overridable per-request via req.model. */
   model: string;
+  /** Most tokens the model may write per call. getProvider() always sets it. */
+  maxOutputTokens?: number;
   /** Request timeout in ms. Default 30000. */
   timeoutMs?: number;
   /** Injectable fetch implementation, for tests. Defaults to global fetch. */
@@ -24,7 +26,7 @@ export interface OpenAiCompatProviderOptions {
 }
 
 interface ChatCompletionResponse {
-  choices?: Array<{ message?: { content?: string | null } }>;
+  choices?: Array<{ message?: { content?: string | null }; finish_reason?: string }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
@@ -38,6 +40,7 @@ export class OpenAiCompatProvider implements Provider {
   private readonly baseUrl: string;
   private readonly apiKey: string;
   private readonly model: string;
+  private readonly maxOutputTokens?: number;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
@@ -48,6 +51,7 @@ export class OpenAiCompatProvider implements Provider {
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.apiKey = options.apiKey;
     this.model = options.model;
+    this.maxOutputTokens = options.maxOutputTokens;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
@@ -66,10 +70,11 @@ export class OpenAiCompatProvider implements Provider {
         },
         body: JSON.stringify({
           model: req.model ?? this.model,
+          ...(this.maxOutputTokens !== undefined ? { max_tokens: this.maxOutputTokens } : {}),
           messages: [{ role: "user", content: req.prompt }],
           ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
         }),
-        signal: controller.signal,
+        signal: req.signal ? AbortSignal.any([controller.signal, req.signal]) : controller.signal,
       });
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
@@ -103,6 +108,12 @@ export class OpenAiCompatProvider implements Provider {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       throw new Error(`OpenAI-compat provider returned invalid JSON: ${message}`);
+    }
+
+    if (data.choices?.[0]?.finish_reason === "length") {
+      throw new Error(
+        `The model reached the output token limit. Shorten the task or raise LLM_MAX_OUTPUT_TOKENS.`,
+      );
     }
 
     const content = data.choices?.[0]?.message?.content;

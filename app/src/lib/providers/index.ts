@@ -1,4 +1,5 @@
 import type { Provider } from "../types";
+import { llmMaxOutputTokens } from "../limits";
 import { MockLlmProvider } from "./mockLlmProvider";
 import { OpenAiCompatProvider } from "./openaiCompatProvider";
 
@@ -43,7 +44,12 @@ export function getProvider(): Provider {
           `${missing.join(", ")}. See .env.example for free-tier presets (Gemini/Groq/OpenRouter).`,
       );
     }
-    cached = new OpenAiCompatProvider({ baseUrl: baseUrl!, apiKey: apiKey!, model: model! });
+    cached = new OpenAiCompatProvider({
+      baseUrl: baseUrl!,
+      apiKey: apiKey!,
+      model: model!,
+      maxOutputTokens: llmMaxOutputTokens(),
+    });
     return cached;
   }
 
