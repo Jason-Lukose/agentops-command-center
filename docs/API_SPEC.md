@@ -112,3 +112,12 @@ Aggregated metrics for the landing dashboard.
 - [x] Errors use the standard envelope; no stack traces leaked (`internal_error` masks internals)
 - [x] Input validated with zod; documented status codes match behavior (202 for async enqueue, 409 for bad state)
 - [x] Naming consistent (plural resources, `/{id}/action` for state transitions)
+
+## Health endpoints
+
+Not wrapped in the error envelope, and not logged.
+
+- Web `GET /api/health/live` and worker `GET :8081/health/live`: 200 `{ "status": "ok" }` while the process can answer.
+- Web `GET /api/health/ready`: 200 with `ok` or `degraded` (Redis unreachable), 503 `unavailable` (PostgreSQL unreachable).
+- Worker `GET :8081/health/ready`: 200 `ok`, or 503 if PostgreSQL or Redis is unreachable.
+- Ready responses include `checks: { postgres, redis }`, each `ok` or `unreachable`.

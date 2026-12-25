@@ -88,6 +88,7 @@ export function workerHarness(redisDb: number) {
           LLM_API_KEY: "test",
           LLM_MODEL: "test",
           STEP_TIMEOUT_SECONDS: "10",
+          WORKER_HEALTH_PORT: String(18080 + redisDb),
           ...extraEnv,
         },
         stdio: "ignore",

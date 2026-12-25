@@ -6,6 +6,7 @@ import { log, withLogContext } from "../lib/logger";
 import { executeRun, type RunOutcome } from "../lib/runner";
 import { validateConfigOrExit } from "../lib/config";
 import { stepTimeoutMs } from "../lib/limits";
+import { startHealthServer } from "./healthServer";
 
 validateConfigOrExit();
 
@@ -58,6 +59,8 @@ worker.on("failed", (job, err) => {
 });
 
 worker.on("error", (err) => log.error("worker connection error", { err }));
+
+startHealthServer(Number(process.env.WORKER_HEALTH_PORT || 8081));
 
 log.info("worker started");
 

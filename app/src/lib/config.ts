@@ -33,6 +33,7 @@ const base = {
   REDIS_URL: url(["redis", "rediss"]),
   STEP_TIMEOUT_SECONDS: positiveInteger,
   LLM_MAX_OUTPUT_TOKENS: positiveInteger,
+  WORKER_HEALTH_PORT: positiveInteger,
 };
 
 const configSchema = z.discriminatedUnion(
