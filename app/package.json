@@ -11,7 +11,10 @@
     "db:seed": "tsx prisma/seed.ts",
     "worker": "tsx src/worker/index.ts",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -40,6 +43,7 @@
     "gifenc": "^1.0.3",
     "playwright": "^1.61.1",
     "pngjs": "^7.0.0",
+    "prettier": "3.10.3",
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.0",
