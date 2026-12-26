@@ -78,4 +78,4 @@ Publishing is public, and signatures are recorded in a public log that cannot be
 3. `git tag v0.1.0 && git push origin v0.1.0`.
 4. After the first release only: GitHub creates new packages as private. In the settings of `agentops-web`, `agentops-worker`, `agentops-migrate`, and `charts/agentops`, change the visibility to public.
 
-A published version is never overwritten. If a run fails after the chart was pushed, re-run only the failed jobs. If it failed in a way that needs a code change, use a new version.
+A published version is never overwritten. If a run fails, choose **Re-run failed jobs**, which continues where it stopped. If the chart was already pushed and the fix needs a code change, use a new version.

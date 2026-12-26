@@ -3,7 +3,8 @@
 # filled in, SBOMs, and signatures. .github/workflows/release.yml runs these steps
 # one job at a time.
 #
-#   release.sh check-version | build ARCH | manifest | chart | sbom | sign | verify | clean
+#   release.sh check-version | build ARCH | manifest | sbom | chart | push-chart | sign |
+#              verify | clean
 #   release.sh rehearse       every step above against a throwaway local registry,
 #                             with a temporary key. KEEP=1 leaves the registry up
 #   release.sh install-test   install the rehearsed chart into a temporary cluster
@@ -104,7 +105,7 @@ manifest() {
 image_digest() { awk -F= -v n="$1" '$1 == n { print $2 }' "$OUT/images.env"; }
 
 chart() {
-  local target digest line pushed
+  local target digest line
   check_version
   cp -R deploy/chart "$tmp/agentops"
   for target in "${targets[@]}"; do
@@ -117,9 +118,22 @@ chart() {
     cp "$tmp/values.yaml" "$tmp/agentops/values.yaml"
   done
   helm package "$tmp/agentops" --destination "$OUT" >/dev/null
-  pushed=$(helm push "$OUT/agentops-$VERSION.tgz" "oci://$REGISTRY/charts" ${plain[@]+"${plain[@]}"} 2>&1)
+  echo "ok: chart packaged with the image digests filled in"
+}
+
+# The step that makes a version public, so it comes after everything else that can
+# fail. Running it again with the same file continues; another file is refused.
+push_chart() {
+  local pushed digest
+  if pushed=$(helm pull "oci://$chart_repo" --version "$VERSION" ${plain[@]+"${plain[@]}"} --destination "$tmp" 2>&1); then
+    cmp -s "$tmp/agentops-$VERSION.tgz" "$OUT/agentops-$VERSION.tgz" ||
+      fail "$VERSION is already published with other content. Choose a new version"
+    echo "ok: this chart was already pushed, continuing"
+  else
+    pushed=$(helm push "$OUT/agentops-$VERSION.tgz" "oci://$REGISTRY/charts" ${plain[@]+"${plain[@]}"} 2>&1)
+  fi
   digest=$(awk '$1 == "Digest:" { print $2 }' <<<"$pushed")
-  [[ $digest == sha256:* ]] || fail "helm push gave no digest: $pushed"
+  [[ $digest == sha256:* ]] || fail "helm gave no digest: $pushed"
   echo "$digest" >"$OUT/chart.digest"
   echo "ok: chart published as $chart_repo@$digest"
 }
@@ -224,7 +238,7 @@ rehearse() {
 
   # Each step runs on its own, the way the workflow's jobs do.
   local step
-  for step in "build amd64" "build arm64" manifest chart sbom sign verify; do
+  for step in "build amd64" "build arm64" manifest sbom chart push-chart push-chart sign verify; do
     echo "== $step"
     # shellcheck disable=SC2086
     deploy/release.sh $step || fail "step failed: $step"
@@ -240,6 +254,13 @@ rehearse() {
   if deploy/release.sh manifest >"$tmp/again" 2>&1; then fail "a published version was published again"; fi
   grep -q 'already published' "$tmp/again" || fail "unexpected: $(cat "$tmp/again")"
   echo "ok: publishing $VERSION a second time is refused"
+  mkdir "$tmp/other"
+  cp "$OUT/agentops-$VERSION.tgz" "$tmp/other/"
+  echo changed >>"$tmp/other/agentops-$VERSION.tgz"
+  mkdir -p "$tmp/other/digests" "$tmp/other/sbom"
+  if OUT=$tmp/other deploy/release.sh push-chart >"$tmp/again" 2>&1; then fail "a different chart replaced a published one"; fi
+  grep -q 'other content' "$tmp/again" || fail "unexpected: $(cat "$tmp/again")"
+  echo "ok: a different chart with the same version is refused"
 
   echo "== a changed image"
   local ref=$REGISTRY/agentops-web:$VERSION
@@ -307,6 +328,7 @@ case $command in
   install-test) install_test ;;
   build) build "${2:-}" ;;
   manifest | chart | sbom | sign | verify) "$command" ;;
+  push-chart) push_chart ;;
   clean) docker buildx rm $BUILDER >/dev/null 2>&1 || true ;;
   *) fail "unknown step: $command" ;;
 esac
