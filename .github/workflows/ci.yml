@@ -80,3 +80,35 @@ jobs:
       - run: ./scripts/check-images.sh
       - run: ./scripts/check-web-shutdown.sh
       - run: ./scripts/smoke.sh
+
+  install:
+    name: install test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install kind v0.33.0 and Helm v4.3.3
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          curl -fsSLo helm.tar.gz https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz
+          sha256sum --check <<'EOF'
+          aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind
+          6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  helm.tar.gz
+          EOF
+          tar -xzf helm.tar.gz --strip-components=1 linux-amd64/helm
+          mkdir bin && install kind helm bin/ && echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: ./check-chart.sh
+      - run: ./kind-up.sh
+      - run: ./check-install.sh
+      - run: ./check-external.sh
+      - name: Show the cluster state
+        if: failure()
+        run: |
+          kubectl --context kind-agentops get pods,events -A
+          kubectl --context kind-agentops -n agentops logs -l app.kubernetes.io/name=agentops --all-containers --prefix --tail 50
