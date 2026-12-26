@@ -26,7 +26,7 @@ Each worker pod runs one workflow at a time. Add worker replicas to run more at 
 
 ## 1. Build and push the images
 
-No images are published yet, so build them into a registry your cluster can pull from. If your cluster's processors differ from your computer's, add `--platform linux/amd64` (or `linux/arm64`).
+Build them into a registry your cluster can pull from. For a published release, skip this step: its chart already names every image by digest, and [VERIFY.md](VERIFY.md) shows how to check the signatures. For a cluster without internet access, use the [offline bundle](../deploy/offline/README.md). If your cluster's processors differ from your computer's, add `--platform linux/amd64` (or `linux/arm64`).
 
 ```bash
 export REGISTRY=registry.example.com/agentops
