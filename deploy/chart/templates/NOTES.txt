@@ -10,6 +10,9 @@ who can reach that address can read and start runs.
 Open http://localhost:3000 after:
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-web 3000:80
 {{ end }}
+{{- if .Values.autoscaling.enabled }}
+KEDA sets the number of workers, between {{ int .Values.autoscaling.minReplicas }} and {{ int .Values.autoscaling.maxReplicas }}.
+{{ end }}
 {{- if or .Values.postgresql.enabled .Values.redis.enabled }}
 Bundled databases are for demos: one pod each, with no failover and no backups.
 Uninstalling keeps their volumes. Delete the volume claims yourself to erase data.

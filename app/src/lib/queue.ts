@@ -48,19 +48,48 @@ export function getRunsQueue(): Queue<RunJobData> {
 
 const REDIS_TIMEOUT_MS = 2_000;
 
-/** Throws if Redis does not answer within 2 seconds. */
-export async function pingQueue(): Promise<void> {
+/** Gives up after 2 seconds. Even connecting waits forever while Redis is down. */
+async function withRedisTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error("Redis did not answer in time")), REDIS_TIMEOUT_MS);
   });
-  // Even connecting waits forever while Redis is down, so time the whole check.
-  const ping = getRunsQueue().client.then((client) => client.info());
   try {
-    await Promise.race([ping, timeout]);
+    return await Promise.race([work, timeout]);
   } finally {
     clearTimeout(timer);
   }
+}
+
+const redisInfo = () => getRunsQueue().client.then((client) => client.info());
+
+/** Throws if Redis does not answer within 2 seconds. */
+export async function pingQueue(): Promise<void> {
+  await withRedisTimeout(redisInfo());
+}
+
+/** Job counts and Redis memory, for metrics. Throws like pingQueue. */
+export async function queueSnapshot() {
+  const [info, jobs] = await withRedisTimeout(
+    Promise.all([
+      redisInfo(),
+      // BullMQ keeps jobs with a priority apart from the rest of the waiting
+      // ones, and moves the waiting list to "paused" while the queue is paused.
+      getRunsQueue().getJobCounts("wait", "prioritized", "active", "delayed", "failed", "paused"),
+    ]),
+  );
+  const field = (name: string) => Number(new RegExp(`^${name}:(\\d+)`, "m").exec(info)?.[1] ?? 0);
+  return {
+    counts: {
+      waiting: jobs.wait + jobs.prioritized,
+      active: jobs.active,
+      delayed: jobs.delayed,
+      failed: jobs.failed,
+      paused: jobs.paused,
+    },
+    memoryUsedBytes: field("used_memory"),
+    memoryMaxBytes: field("maxmemory"),
+  };
 }
 
 /** Enqueues a run for the worker to (re)pick up. */

@@ -8,7 +8,7 @@
 // the "why one fetch impl" rationale.
 
 import type { Provider, ProviderCompletionRequest, ProviderCompletionResult } from "../types";
-import { ProviderTransientError } from "./provider";
+import { ProviderTimeoutError, ProviderTransientError } from "./provider";
 
 export interface OpenAiCompatProviderOptions {
   /** Base URL of the OpenAI-compatible API, e.g. "https://api.groq.com/openai/v1" (no trailing slash needed). */
@@ -78,9 +78,7 @@ export class OpenAiCompatProvider implements Provider {
       });
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
-        throw new ProviderTransientError(
-          `OpenAI-compat provider request timed out after ${this.timeoutMs}ms`,
-        );
+        throw new ProviderTimeoutError(`OpenAI-compat provider request timed out after ${this.timeoutMs}ms`);
       }
       // Network failure (DNS, connection refused, etc.) — treat as transient/retryable.
       const message = err instanceof Error ? err.message : String(err);

@@ -31,6 +31,9 @@ spec:
           env: {{- include "agentops.appEnv" . | nindent 12 }}
           ports:
             - { name: http, containerPort: 3000 }
+            {{- if or .Values.monitoring.enabled .Values.autoscaling.enabled }}
+            - { name: metrics, containerPort: 9464 }
+            {{- end }}
           # Next.js can take a while on a busy node. Liveness waits for this.
           startupProbe:
             httpGet: { path: /api/health/live, port: http }
@@ -60,6 +63,20 @@ spec:
   selector: {{- include "agentops.selector" $c | nindent 4 }}
   ports:
     - { name: http, port: 80, targetPort: http }
+{{- if or .Values.monitoring.enabled .Values.autoscaling.enabled }}
+---
+# A separate Service on a separate port. The gateway routes only to the one
+# above, so metrics cannot be read from outside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-web-metrics
+  labels: {{- include "agentops.labels" $c | nindent 4 }}
+spec:
+  selector: {{- include "agentops.selector" $c | nindent 4 }}
+  ports:
+    - { name: metrics, port: 9464, targetPort: metrics }
+{{- end }}
 ---
 # maxUnavailable, not minAvailable: with one replica, minAvailable 1 would block
 # every node drain forever.

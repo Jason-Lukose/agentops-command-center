@@ -1,0 +1,536 @@
+{
+  "uid": "__UID__",
+  "title": "AgentOps (__NAMESPACE__/__RELEASE__)",
+  "tags": [
+    "agentops"
+  ],
+  "schemaVersion": 39,
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Runbook",
+      "url": "__RUNBOOK__",
+      "targetBlank": true,
+      "icon": "doc"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Run success rate",
+      "type": "stat",
+      "description": "Succeeded runs out of finished runs, over the time range shown. Alert: AgentOpsLlmFailing.",
+      "links": [
+        {
+          "title": "Runbook: LLM provider failing",
+          "url": "__RUNBOOK__#llm-provider-failing",
+          "targetBlank": true
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(agentops_runs_finished_total{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-worker\",status=\"succeeded\"}[$__range])) / (sum(increase(agentops_runs_finished_total{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-worker\"}[$__range])) > 0)",
+          "legendFormat": "success",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 1,
+          "noValue": "No finished runs",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 0.98
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Workers answering",
+      "type": "stat",
+      "description": "Worker pods that Prometheus can scrape. Alert: AgentOpsPodsNotStarting.",
+      "links": [
+        {
+          "title": "Runbook: pods not starting",
+          "url": "__RUNBOOK__#pods-not-starting",
+          "targetBlank": true
+        },
+        {
+          "title": "Runbook: a failed migration",
+          "url": "__RUNBOOK__#a-failed-migration",
+          "targetBlank": true
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(up{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-worker\"}) or vector(0)",
+          "legendFormat": "workers",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Dependencies",
+      "type": "stat",
+      "description": "As seen by the web pods. Alerts: AgentOpsDatabaseDown, AgentOpsRedisDown.",
+      "links": [
+        {
+          "title": "Runbook: database unavailable",
+          "url": "__RUNBOOK__#database-unavailable",
+          "targetBlank": true
+        },
+        {
+          "title": "Runbook: Redis down or full",
+          "url": "__RUNBOOK__#redis-full",
+          "targetBlank": true
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (dependency) (agentops_dependency_up{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-web\"})",
+          "legendFormat": "{{dependency}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "No web pod answers",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down"
+                },
+                "1": {
+                  "text": "Up"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Queue depth",
+      "type": "timeseries",
+      "description": "Jobs in Redis by state. Every web pod reports the same number. Alert: AgentOpsQueueStuck.",
+      "links": [
+        {
+          "title": "Runbook: a stuck queue",
+          "url": "__RUNBOOK__#a-stuck-queue",
+          "targetBlank": true
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (state) (agentops_queue_jobs{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-web\"})",
+          "legendFormat": "{{state}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Step duration, p50 and p95",
+      "type": "timeseries",
+      "description": "Time per step, including retries, over 5 minutes. Gaps mean no steps ran.",
+      "links": [
+        {
+          "title": "Runbook: LLM provider failing",
+          "url": "__RUNBOOK__#llm-provider-failing",
+          "targetBlank": true
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, type) (rate(agentops_step_duration_seconds_bucket{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-worker\"}[5m]))) and on (type) (sum by (type) (rate(agentops_step_duration_seconds_count{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-worker\"}[5m])) > 0)",
+          "legendFormat": "p50 {{type}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, type) (rate(agentops_step_duration_seconds_bucket{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-worker\"}[5m]))) and on (type) (sum by (type) (rate(agentops_step_duration_seconds_count{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-worker\"}[5m])) > 0)",
+          "legendFormat": "p95 {{type}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Retries and recoveries, per 5 minutes",
+      "type": "timeseries",
+      "description": "Step attempts repeated after a transient failure, and runs queued again because their job was missing.",
+      "links": [
+        {
+          "title": "Runbook: a stuck queue",
+          "url": "__RUNBOOK__#a-stuck-queue",
+          "targetBlank": true
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (type) (increase(agentops_step_retries_total{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-worker\"}[5m]))",
+          "legendFormat": "retried {{type}} steps"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(agentops_run_recoveries_total{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-worker\"}[5m]))",
+          "legendFormat": "recovered runs"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "LLM errors, per 5 minutes",
+      "type": "timeseries",
+      "description": "Requests to the LLM provider that did not succeed. Alert: AgentOpsLlmFailing.",
+      "links": [
+        {
+          "title": "Runbook: LLM provider failing",
+          "url": "__RUNBOOK__#llm-provider-failing",
+          "targetBlank": true
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 13,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (outcome) (increase(agentops_llm_requests_total{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-worker\",outcome!=\"ok\"}[5m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Redis memory used",
+      "type": "timeseries",
+      "description": "Redis refuses new runs at 100%. Empty if Redis has no memory limit. Alert: AgentOpsRedisFull.",
+      "links": [
+        {
+          "title": "Runbook: Redis full",
+          "url": "__RUNBOOK__#redis-full",
+          "targetBlank": true
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 13,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(agentops_redis_memory_used_bytes{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-web\"}) / max(agentops_redis_memory_max_bytes{namespace=\"__NAMESPACE__\",job=\"__RELEASE__-web\"})",
+          "legendFormat": "used of limit"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# Added by monitoring-up.sh. Needs kube-prometheus-stack, installed as
+# "monitoring", and KEDA.
+monitoring:
+  enabled: true
+  labels: { release: monitoring }
+autoscaling:
+  enabled: true
+  # Short, so that check-autoscale.sh can watch the workers leave again.
+  scaleDownStabilizationSeconds: 30

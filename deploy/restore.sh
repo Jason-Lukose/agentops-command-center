@@ -43,13 +43,22 @@ began=$SECONDS
 # different count would stop on a server-side apply conflict. An unowned field
 # is simply taken over by the next apply.
 set_replicas() { # deployment, count
-  local at
-  k patch deployment "$1" --field-manager=agentops-restore --type=merge -p "{\"spec\":{\"replicas\":$2}}" >/dev/null
-  at=$(k get deployment "$1" --show-managed-fields -o jsonpath='{range .metadata.managedFields[*]}{.manager}{"\n"}{end}' |
-    awk '$0 == "agentops-restore" { print NR - 1; exit }')
-  [ -z "$at" ] || k patch deployment "$1" --type=json -p "[
-    {\"op\":\"test\",\"path\":\"/metadata/managedFields/$at/manager\",\"value\":\"agentops-restore\"},
-    {\"op\":\"remove\",\"path\":\"/metadata/managedFields/$at\"}]" >/dev/null
+  local at error=
+  k patch deployment "$1" --field-manager=agentops-restore --type=merge -p "{\"spec\":{\"replicas\":$2}}" >/dev/null || return 1
+  # An owner can only be removed by its position in the list. Kubernetes updates
+  # a running deployment all the time, which can move it. The patch is then
+  # refused, so look again.
+  for _ in $(seq 20); do
+    at=$(k get deployment "$1" --show-managed-fields -o jsonpath='{range .metadata.managedFields[*]}{.manager}{"\n"}{end}' |
+      awk '$0 == "agentops-restore" && !seen++ { print NR - 1 }') || return 1
+    [ -n "$at" ] || return 0
+    error=$(k patch deployment "$1" --type=json -p "[
+      {\"op\":\"test\",\"path\":\"/metadata/managedFields/$at/manager\",\"value\":\"agentops-restore\"},
+      {\"op\":\"remove\",\"path\":\"/metadata/managedFields/$at\"}]" 2>&1 >/dev/null) && return 0
+    sleep 0.2
+  done
+  echo "could not let go of the replica count of $1: $error" >&2
+  return 1
 }
 count_runs() {
   in_pod sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qAt -v ON_ERROR_STOP=1' <<'SQL'
@@ -64,10 +73,32 @@ refuse_if_used() {
     fail "the database already has $runs runs, so nothing was changed. To lose them, add --replace-existing-runs"
 }
 
+# With autoscaling on, KEDA would start the workers again, so it is paused first.
+paused=
+pause_autoscaling() {
+  local state
+  if ! state=$(k get scaledobject.keda.sh "$release-worker" -o name 2>&1); then
+    case $state in
+      *NotFound* | *"doesn't have a resource type"*) return 0 ;; # No autoscaling here.
+      *) fail "cannot tell whether autoscaling is on, and it would restart the workers: $state" ;;
+    esac
+  fi
+  state=$(k get scaledobject.keda.sh "$release-worker" -o json |
+    jq -r '.metadata.annotations["autoscaling.keda.sh/paused"] // "no"')
+  [ "$state" = no ] || return 0
+  k annotate scaledobject.keda.sh "$release-worker" autoscaling.keda.sh/paused=true >/dev/null
+  paused=1
+  k wait --for=delete "hpa/keda-hpa-$release-worker" --timeout=60s >/dev/null
+}
+resume_autoscaling() {
+  [ -z "$paused" ] || k annotate scaledobject.keda.sh "$release-worker" autoscaling.keda.sh/paused- >/dev/null
+  paused=
+}
 stopped=
 start_app() {
   set_replicas "$release-web" "$web"
   set_replicas "$release-worker" "$worker"
+  resume_autoscaling
 }
 cleanup() {
   status=$?
@@ -115,6 +146,7 @@ echo "ok: the backup file is complete"
 
 echo "stopping web ($web) and worker ($worker) in $namespace ($context)"
 stopped=1
+pause_autoscaling
 set_replicas "$release-web" 0
 set_replicas "$release-worker" 0
 pods="app.kubernetes.io/instance=$release,app.kubernetes.io/component in (web,worker)"

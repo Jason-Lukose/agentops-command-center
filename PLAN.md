@@ -1,7 +1,7 @@
 # PLAN: AgentOps on Kubernetes
 
 Source: `PROJECT_REQUIREMENTS.md`, "Rules for every project" and Project 2.
-Status: **Milestones 1 and 2 built, CI green, pull requests open. Milestone 3 built on 2026-12-25 and passing locally, waiting for review.** The design quizzes are deferred to the end, also at Jason's request.
+Status: **Milestones 1 to 3 built, CI green, pull requests open. Milestones 4 and 5 in progress since 2026-12-26.** The design quizzes are deferred to the end, also at Jason's request.
 Researched 2026-12-25.
 
 ## Decisions made by Jason (2026-12-25)
@@ -133,13 +133,62 @@ Covers K-15 to K-19 and audit finding F8. The Milestone 1 and 2 checks keep pass
 - ASSUMPTION: backup is a script that writes a file on the operator's machine, not a scheduled job in the chart. Where backups are kept, and how often they run, is the customer's choice.
 - ASSUMPTION: the test's version B is version A plus one extra migration that exists only in the test.
 
-## Later milestones (detailed when reached)
+## Milestone 4: Prove
 
-4. **Prove:** dashboards, alerts, autoscaling, failure exercise, runbook, root-cause analysis.
-5. **Ship:** image scanning, SBOM, signing, published chart, recorded install.
+Covers K-14 and K-25 to K-27. On 2026-12-26 Jason asked for the remaining milestones to be finished without approval stops, with design decisions made and recorded along the way, and **no money spent**.
+
+| # | Task | Proof |
+|---|---|---|
+| 4.1 | Metrics from web and worker on internal ports, never through the gateway | `npm test -- metrics`: values are right, and no run data, prompt, or ID appears in a label |
+| 4.2 | Chart: optional scrape config, alert rules, and Grafana dashboard. Optional worker autoscaling with KEDA | `deploy/check-chart.sh`: off by default, valid when on |
+| 4.3 | Local Prometheus, Grafana, and KEDA | `deploy/check-monitoring.sh`: targets are up and every dashboard query returns data |
+| 4.4 | Autoscaling on queue depth | `deploy/check-autoscale.sh`: workers grow under load, shrink after it, and no run is lost. Three times (G-10) |
+| 4.5 | `docs/RUNBOOK.md`: six faults, each with symptoms, commands, fix, and how to confirm recovery | `deploy/check-runbook.sh`: injects each fault, waits for its alert, applies the documented fix, confirms recovery |
+| 4.6 | Failure exercise with a fault chosen at random by a script | `docs/rca/`: a blameless root-cause analysis with a real timeline |
+
+### Shared names
+
+| Metric | Type and labels | From |
+|---|---|---|
+| `agentops_runs_finished_total` | counter: `status` (succeeded, failed) | worker |
+| `agentops_step_duration_seconds` | histogram: `type`, `status` | worker |
+| `agentops_step_retries_total` | counter: `type` | worker |
+| `agentops_llm_requests_total` | counter: `outcome` (ok, transient_error, error, timeout) | worker |
+| `agentops_run_recoveries_total` | counter | worker |
+| `agentops_queue_jobs` | gauge: `state` (waiting, active, delayed, failed, paused) | web |
+| `agentops_queue_unfinished_jobs` | gauge, no labels: waiting + active + delayed + paused | web |
+| `agentops_dependency_up` | gauge: `dependency` (postgres, redis) | web |
+| `agentops_redis_memory_used_bytes`, `agentops_redis_memory_max_bytes` | gauge | web |
+
+| Alert | Runbook heading |
+|---|---|
+| `AgentOpsPodsNotStarting` | `#pods-not-starting` |
+| `AgentOpsQueueStuck` | `#a-stuck-queue` |
+| `AgentOpsDatabaseDown` | `#database-unavailable` |
+| `AgentOpsRedisDown`, `AgentOpsRedisFull` | `#redis-full` (down is covered there too) |
+| `AgentOpsLlmFailing` | `#llm-provider-failing` |
+| `AgentOpsMigrationFailed` | `#a-failed-migration` |
+
+### Assumptions to veto
+
+- ASSUMPTION: queue metrics come from the web pods, because they must still be there when every worker is down. All web pods report the same number, so queries use `max`.
+- ASSUMPTION: KEDA reads queue depth from the web metrics port, not from Redis. It then needs no Redis password and no hole in the database network policy (K-13).
+- ASSUMPTION: the platform team installs Prometheus and KEDA, like the gateway controller. Both features are off by default.
+- ASSUMPTION: workers scale between 2 and a maximum, never to zero, so a queued run never waits for a pod to start.
+
+## Milestone 5: Ship
+
+Covers K-21 to K-23 and G-16 to G-18.
+
+| # | Task | Proof |
+|---|---|---|
+| 5.1 | Scan all images. Fix, accept with a reason, or mark not affected, for each high or critical finding | `app/scripts/check-vulnerabilities.sh`, also in CI: an undecided finding fails |
+| 5.2 | Release workflow: images, software bill of materials, signatures, and the chart, to GitHub's free registry | The same steps run against a throwaway local registry, then the first real tag |
+| 5.3 | Offline bundle | `deploy/check-offline.sh`: install and run a workflow in a cluster with no internet access |
+| 5.4 | README, case study, demo script, and recorded install | Manual check against G-16 to G-18 |
 
 ## Checkpoints that need Jason first
 
 - Pushing branches or opening pull requests (first needed in 1.3)
 - Installing tools on the laptop: kind and Helm (approved and installed 2026-12-25)
-- Publishing images or the chart (Milestone 5)
+- Publishing images or the chart (Milestone 5). Publishing is public and cannot be fully taken back

@@ -11,19 +11,35 @@ json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 
 workflow=$(api $base/workflows | json 'next(w["id"] for w in d["workflows"] if "Triage" in w["name"])')
 input='{"ticket":{"subject":"Refund","body":"I was charged twice","customerId":"cust_1042"}}'
-run=$(api -H 'content-type: application/json' -H 'x-request-id: smoke-test' \
-  -d "{\"workflowId\":\"$workflow\",\"input\":$input}" $base/runs | json 'd["run"]["id"]')
-
-wait_for() {
+# The mock provider fails some calls on purpose, and about 1 run in 400 uses up
+# its retries. Only that exact error earns one more run.
+retried=
+start() {
+  run=$(api -H 'content-type: application/json' -H 'x-request-id: smoke-test' \
+    -d "{\"workflowId\":\"$workflow\",\"input\":$input}" $base/runs | json 'd["run"]["id"]')
+}
+wait_for() { # returns 1 if the run has to be started again
+  local status= error body
   for _ in $(seq 120); do
-    status=$(api "$base/runs/$run" | json 'd["run"]["status"]')
+    body=$(api "$base/runs/$run")
+    status=$(json 'd["run"]["status"]' <<<"$body")
     [ "$status" = "$1" ] && { echo "ok: run is $1"; return; }
     [ "$status" != failed ] || break
     sleep 0.25
   done
-  fail "run is $status, expected $1"
+  error=$(json 'd["run"].get("errorMessage") or ""' <<<"$body")
+  if [ "$status" = failed ] && [ -z "$retried" ] && [[ "$error" == "Mock provider transient failure"* ]]; then
+    echo "the mock provider failed this run on purpose, so trying once more"
+    retried=1
+    return 1
+  fi
+  fail "run is $status, expected $1${error:+: $error}"
 }
-wait_for awaiting_approval
-api -X POST -H 'content-type: application/json' -d '{}' "$base/runs/$run/approve" >/dev/null
-wait_for succeeded
+finish() {
+  wait_for awaiting_approval || return 1
+  api -X POST -H 'content-type: application/json' -d '{}' "$base/runs/$run/approve" >/dev/null || fail "approve"
+  wait_for succeeded
+}
+start
+finish || { start; finish; }
 [ -z "${RUN_ID_FILE:-}" ] || echo "$run" > "$RUN_ID_FILE"

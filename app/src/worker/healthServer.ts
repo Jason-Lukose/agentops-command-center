@@ -1,9 +1,13 @@
 import { createServer } from "node:http";
+import { collectDefaultMetrics } from "prom-client";
 import { checkDependencies } from "../lib/health";
 import { log } from "../lib/logger";
+import { workerRegistry } from "../lib/metrics";
+import { serveMetrics } from "../lib/metricsServer";
 
-/** Health endpoints for a process that has no web server of its own. */
+/** Health and metrics endpoints for a process that has no web server of its own. */
 export function startHealthServer(port: number) {
+  collectDefaultMetrics({ register: workerRegistry });
   const server = createServer(async (req, res) => {
     const reply = (code: number, body: object) => {
       res.writeHead(code, { "content-type": "application/json" });
@@ -15,6 +19,9 @@ export function startHealthServer(port: number) {
       const checks = await checkDependencies();
       const ready = checks.postgres === "ok" && checks.redis === "ok";
       return reply(ready ? 200 : 503, { status: ready ? "ok" : "unavailable", checks });
+    }
+    if (req.method === "GET" && req.url === "/metrics") {
+      return serveMetrics(res, () => workerRegistry.metrics());
     }
     reply(404, { status: "not found" });
   });

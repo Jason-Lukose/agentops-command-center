@@ -1,0 +1,44 @@
+{{- if .Values.monitoring.enabled }}
+{{- range $component, $port := dict "web" "metrics" "worker" "health" }}
+{{- $c := dict "root" $ "component" $component }}
+---
+# Every pod is scraped, not a Service: each worker counts only its own work.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $.Release.Name }}-{{ $component }}
+  labels:
+    {{- include "agentops.labels" $c | nindent 4 }}
+    {{- with $.Values.monitoring.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels: {{- include "agentops.selector" $c | nindent 6 }}
+  podMetricsEndpoints:
+    - port: {{ $port }}
+      interval: 15s
+      # A fixed job name, which the alerts and the dashboard select on.
+      relabelings:
+        - { targetLabel: job, replacement: {{ $.Release.Name }}-{{ $component }} }
+{{- end }}
+{{- $c := dict "root" . "component" "monitoring" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-grafana-dashboard
+  labels:
+    {{- include "agentops.labels" $c | nindent 4 }}
+    grafana_dashboard: "1"
+    {{- with .Values.monitoring.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+data:
+  {{ .Release.Namespace }}-{{ .Release.Name }}.json: |
+    {{- .Files.Get "dashboards/agentops.json"
+        | replace "__RUNBOOK__" .Values.monitoring.runbookUrl
+        | replace "__UID__" (printf "%s/%s" .Release.Namespace .Release.Name | sha256sum | trunc 16 | printf "agentops-%s")
+        | replace "__NAMESPACE__" .Release.Namespace
+        | replace "__RELEASE__" .Release.Name | nindent 4 }}
+{{- end }}

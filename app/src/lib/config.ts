@@ -28,12 +28,20 @@ const positiveInteger = z
   .regex(/^[1-9]\d{0,5}$/, { error: "must be a whole number from 1 to 999999" })
   .optional();
 
+const port = z
+  .string()
+  .refine((value) => /^[1-9]\d*$/.test(value) && Number(value) <= 65535, {
+    error: "must be a port number from 1 to 65535",
+  })
+  .optional();
+
 const base = {
   DATABASE_URL: url(["postgresql", "postgres"]),
   REDIS_URL: url(["redis", "rediss"]),
   STEP_TIMEOUT_SECONDS: positiveInteger,
   LLM_MAX_OUTPUT_TOKENS: positiveInteger,
   WORKER_HEALTH_PORT: positiveInteger,
+  METRICS_PORT: port,
   RECOVERY_INTERVAL_MS: positiveInteger,
 };
 
