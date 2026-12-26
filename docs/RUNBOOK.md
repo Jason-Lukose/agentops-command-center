@@ -231,10 +231,18 @@ rcli --memkeys
 **Something else is in Redis.** AgentOps only uses keys starting with `bull:` and `recovery:`. List the others:
 
 ```bash
-rcli --scan | grep -vE '^(bull|recovery):' | head -20
+rcli --scan | grep -vE '^(bull|recovery):' | sed 's/[0-9][0-9]*/N/g' | sort | uniq -c
 ```
 
-Find out who writes them and stop it. Then delete them by their own prefix. **This data is gone for good**, so check with its owner first.
+Find out who writes them. Compare the connected addresses with the pods. Any address that is not an AgentOps pod or `127.0.0.1` is a suspect. `IDLETIME` is the seconds since a key was last used, so a high number means the writer has stopped.
+
+```bash
+rcli CLIENT LIST | grep -oE ' addr=[0-9.]+' | sort | uniq -c
+kubectl -n agentops get pods -o wide
+rcli OBJECT IDLETIME KEY_NAME
+```
+
+Stop the writer. Then delete them by their own prefix. **This data is gone for good**, so check with its owner first.
 
 ```bash
 kubectl -n agentops exec agentops-redis-0 -- sh -c "redis-cli --scan --pattern 'PREFIX:*' | xargs -r redis-cli UNLINK"
