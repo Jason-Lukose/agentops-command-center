@@ -95,7 +95,17 @@ hooks=$(h get hooks "$release")
 trap cleanup EXIT
 # Turned into SQL inside the pod before the database is touched. A damaged file
 # stops here, and a lost connection later cannot cut the SQL short.
-in_pod sh -c 'umask 077; cat >"$1"' sh "$dump" <"$file"
+# "kubectl exec" can report success after writing only part of its input, so
+# compare checksums and send it again if they differ. The second cat matters:
+# with one, most copies were cut short on the test cluster.
+want=$(openssl dgst -sha256 -r <"$file" | cut -d' ' -f1)
+got=
+for _ in 1 2 3 4 5; do
+  in_pod sh -c 'umask 077; cat | cat >"$1"' sh "$dump" <"$file"
+  got=$(in_pod sha256sum "$dump" </dev/null | cut -d' ' -f1)
+  [ "$got" != "$want" ] || break
+done
+[ "$got" = "$want" ] || fail "could not copy $file into the pod intact. Nothing was changed"
 in_pod pg_restore --no-owner --no-privileges -f "$sql" "$dump" </dev/null ||
   fail "$file is not a complete backup. Nothing was changed"
 in_pod grep -q '^CREATE TABLE public\.runs ' "$sql" </dev/null ||
