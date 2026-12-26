@@ -9,7 +9,10 @@ const dbMock = vi.hoisted(() => ({ prisma: {} as Record<string, unknown> }));
 vi.mock("@/lib/db", () => ({ prisma: dbMock.prisma }));
 
 const queueMock = vi.hoisted(() => ({ enqueueRun: vi.fn(async () => {}) }));
-vi.mock("@/lib/queue", () => ({ enqueueRun: queueMock.enqueueRun }));
+vi.mock("@/lib/queue", () => ({
+  enqueueRun: queueMock.enqueueRun,
+  pingQueue: async () => {},
+}));
 
 import { POST as approve } from "@/app/api/runs/[id]/approve/route";
 
@@ -86,7 +89,10 @@ function seedAwaitingApprovalRun(runId = "run_1") {
 describe("POST /api/runs/[id]/approve", () => {
   it("approves the pending step, requeues the run, and re-enqueues a job", async () => {
     seedAwaitingApprovalRun();
-    const res = await approve(jsonReq("http://localhost/api/runs/run_1/approve", { note: "looks good" }), params("run_1"));
+    const res = await approve(
+      jsonReq("http://localhost/api/runs/run_1/approve", { note: "looks good" }),
+      params("run_1"),
+    );
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.run.status).toBe("queued");

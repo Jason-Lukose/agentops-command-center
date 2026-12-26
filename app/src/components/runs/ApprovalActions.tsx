@@ -5,13 +5,7 @@ import { Check, X } from "lucide-react";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { postJson, ApiRequestError } from "@/lib/fetcher";
 
-export function ApprovalActions({
-  runId,
-  onDecided,
-}: {
-  runId: string;
-  onDecided: () => void;
-}) {
+export function ApprovalActions({ runId, onDecided }: { runId: string; onDecided: () => void }) {
   const [pending, setPending] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,9 +16,7 @@ export function ApprovalActions({
       await postJson(`/api/runs/${runId}/${action}`);
       onDecided();
     } catch (e) {
-      setError(
-        e instanceof ApiRequestError ? e.message : `Failed to ${action} — please try again.`
-      );
+      setError(e instanceof ApiRequestError ? e.message : `Failed to ${action} — please try again.`);
     } finally {
       setPending(null);
     }

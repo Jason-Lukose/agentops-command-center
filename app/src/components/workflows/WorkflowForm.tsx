@@ -21,7 +21,7 @@ export function WorkflowForm({ workflow }: { workflow?: Workflow }) {
     (workflow?.steps ?? [])
       .slice()
       .sort((a, b) => a.position - b.position)
-      .map((s) => ({ key: s.id, type: s.type, name: s.name, config: s.config }))
+      .map((s) => ({ key: s.id, type: s.type, name: s.name, config: s.config })),
   );
   const [nameError, setNameError] = useState<string | null>(null);
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
@@ -86,7 +86,10 @@ export function WorkflowForm({ workflow }: { workflow?: Workflow }) {
     <div className="flex max-w-2xl flex-col gap-6">
       <div className="flex flex-col gap-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
         <div>
-          <label htmlFor="wf-name" className="mb-1 block text-xs font-medium text-[var(--color-foreground-muted)]">
+          <label
+            htmlFor="wf-name"
+            className="mb-1 block text-xs font-medium text-[var(--color-foreground-muted)]"
+          >
             Name
           </label>
           <input
@@ -99,7 +102,10 @@ export function WorkflowForm({ workflow }: { workflow?: Workflow }) {
           {nameError && <p className="mt-1 text-xs text-[var(--color-destructive)]">{nameError}</p>}
         </div>
         <div>
-          <label htmlFor="wf-desc" className="mb-1 block text-xs font-medium text-[var(--color-foreground-muted)]">
+          <label
+            htmlFor="wf-desc"
+            className="mb-1 block text-xs font-medium text-[var(--color-foreground-muted)]"
+          >
             Description (optional)
           </label>
           <textarea

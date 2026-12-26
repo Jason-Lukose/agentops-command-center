@@ -7,7 +7,7 @@
 - Base path: `/api`. JSON in / JSON out. Plural resource nouns. No versioning (single local consumer).
 - Every request body/query is validated with **zod** at the handler boundary.
 - Error envelope (all non-2xx): `{ "error": { "code": "<stable_string>", "message": "<human readable>", "details"?: <json> } }`.
-  Codes: `validation_error` (400), `not_found` (404), `invalid_state` (409), `internal_error` (500).
+  Codes: `validation_error` (400), `not_found` (404), `invalid_state` (409), `internal_error` (500), `unavailable` (503: Redis is unreachable, nothing was saved, retry later).
   `details` is present only on `validation_error` responses (the flattened Zod error) and omitted otherwise — `internal_error` never includes `details` or a stack trace.
 - No auth (single-user local MVP).
 - Timestamps are ISO strings. IDs are cuid strings.
@@ -112,3 +112,12 @@ Aggregated metrics for the landing dashboard.
 - [x] Errors use the standard envelope; no stack traces leaked (`internal_error` masks internals)
 - [x] Input validated with zod; documented status codes match behavior (202 for async enqueue, 409 for bad state)
 - [x] Naming consistent (plural resources, `/{id}/action` for state transitions)
+
+## Health endpoints
+
+Not wrapped in the error envelope, and not logged.
+
+- Web `GET /api/health/live` and worker `GET :8081/health/live`: 200 `{ "status": "ok" }` while the process can answer.
+- Web `GET /api/health/ready`: 200 with `ok` or `degraded` (Redis unreachable), 503 `unavailable` (PostgreSQL unreachable).
+- Worker `GET :8081/health/ready`: 200 `ok`, or 503 if PostgreSQL or Redis is unreachable.
+- Ready responses include `checks: { postgres, redis }`, each `ok` or `unreachable`.

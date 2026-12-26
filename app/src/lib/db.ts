@@ -14,13 +14,18 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 5_000, // Without this, a request can wait forever for a connection.
+});
 
 export const prisma =
   globalForPrisma.prisma ??
+  // Off in production: Prisma prints query arguments, which hold run data.
+  // Errors are still thrown, and our logger records them without arguments.
   new PrismaClient({
     adapter,
-    log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
+    log: process.env.NODE_ENV === "development" ? ["warn", "error"] : [],
   });
 
 if (process.env.NODE_ENV !== "production") {

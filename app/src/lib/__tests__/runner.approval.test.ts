@@ -25,9 +25,30 @@ function makeRun(overrides: Partial<FakeRun> = {}): FakeRun {
 }
 
 const steps: FakeWorkflowStep[] = [
-  { id: "s0", workflowId: "wf_1", position: 0, type: "transform", name: "Prep", config: { expression: "ticket.body" } },
-  { id: "s1", workflowId: "wf_1", position: 1, type: "approval", name: "Human Review", config: { prompt: "review" } },
-  { id: "s2", workflowId: "wf_1", position: 2, type: "transform", name: "After approval", config: { expression: "ticket.body" } },
+  {
+    id: "s0",
+    workflowId: "wf_1",
+    position: 0,
+    type: "transform",
+    name: "Prep",
+    config: { expression: "ticket.body" },
+  },
+  {
+    id: "s1",
+    workflowId: "wf_1",
+    position: 1,
+    type: "approval",
+    name: "Human Review",
+    config: { prompt: "review" },
+  },
+  {
+    id: "s2",
+    workflowId: "wf_1",
+    position: 2,
+    type: "transform",
+    name: "After approval",
+    config: { expression: "ticket.body" },
+  },
 ];
 
 describe("executeRun — approval pause/resume", () => {

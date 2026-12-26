@@ -40,7 +40,12 @@ describe("computeRubricScore", () => {
 describe("evaluateRubric", () => {
   it("scores each named criterion via the provider and combines them", async () => {
     const provider: Provider = {
-      complete: async () => ({ raw: JSON.stringify({ score: 0.9 }), tokensIn: 1, tokensOut: 1, costEstimate: 0 }),
+      complete: async () => ({
+        raw: JSON.stringify({ score: 0.9 }),
+        tokensIn: 1,
+        tokensOut: 1,
+        costEstimate: 0,
+      }),
     };
     const result = await evaluateRubric("some output", { criteria: ["tone", "accuracy"] }, provider);
     expect(result.score).toBe(0.9);

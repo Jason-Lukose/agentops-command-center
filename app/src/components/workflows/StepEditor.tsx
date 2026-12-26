@@ -173,7 +173,8 @@ export function StepEditor({
 
 const FIELD_CLASSNAME =
   "mt-1.5 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1.5 font-mono text-xs text-[var(--color-foreground)] focus-visible:outline-none";
-const LABEL_CLASSNAME = "mt-2 block text-[10px] font-medium uppercase tracking-wide text-[var(--color-foreground-muted)]";
+const LABEL_CLASSNAME =
+  "mt-2 block text-[10px] font-medium uppercase tracking-wide text-[var(--color-foreground-muted)]";
 
 type EvaluatorType = "deterministic" | "rubric" | "llm_judge";
 const EVALUATOR_TYPES: { value: EvaluatorType; label: string }[] = [
@@ -195,17 +196,16 @@ function StepConfigFields({
     key: string,
     label: string,
     placeholder: string,
-    opts: { multiline?: boolean; asNumber?: boolean } = {}
+    opts: { multiline?: boolean; asNumber?: boolean } = {},
   ) => {
     const raw = config[key];
-    const value =
-      opts.asNumber
-        ? typeof raw === "number"
-          ? String(raw)
-          : ""
-        : typeof raw === "string"
-          ? raw
-          : "";
+    const value = opts.asNumber
+      ? typeof raw === "number"
+        ? String(raw)
+        : ""
+      : typeof raw === "string"
+        ? raw
+        : "";
     const commonProps = {
       value,
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -223,14 +223,22 @@ function StepConfigFields({
     return opts.multiline ? (
       <textarea {...commonProps} rows={2} />
     ) : (
-      <input {...commonProps} type={opts.asNumber ? "number" : "text"} step={opts.asNumber ? "0.01" : undefined} />
+      <input
+        {...commonProps}
+        type={opts.asNumber ? "number" : "text"}
+        step={opts.asNumber ? "0.01" : undefined}
+      />
     );
   };
 
   switch (type) {
     case "llm_prompt":
       return (
-        <div>{field("promptTemplate", "Prompt template", "Prompt template, e.g. Summarize: {{input}}", { multiline: true })}</div>
+        <div>
+          {field("promptTemplate", "Prompt template", "Prompt template, e.g. Summarize: {{input}}", {
+            multiline: true,
+          })}
+        </div>
       );
     case "tool_api": {
       const method = typeof config.method === "string" ? config.method : "GET";
@@ -273,7 +281,9 @@ function EvalConfigFields({
   onChange: (key: string, value: unknown) => void;
 }) {
   const evaluatorType: EvaluatorType | "" =
-    config.evaluatorType === "deterministic" || config.evaluatorType === "rubric" || config.evaluatorType === "llm_judge"
+    config.evaluatorType === "deterministic" ||
+    config.evaluatorType === "rubric" ||
+    config.evaluatorType === "llm_judge"
       ? config.evaluatorType
       : "";
 
@@ -308,7 +318,7 @@ function EvalConfigFields({
             value={
               Array.isArray(config.criteria)
                 ? (config.criteria as unknown[])
-                    .map((c) => (typeof c === "string" ? c : (c as { name?: string })?.name ?? ""))
+                    .map((c) => (typeof c === "string" ? c : ((c as { name?: string })?.name ?? "")))
                     .join(", ")
                 : ""
             }
@@ -330,7 +340,9 @@ function EvalConfigFields({
             min="0"
             max="1"
             value={typeof config.threshold === "number" ? String(config.threshold) : ""}
-            onChange={(e) => onChange("threshold", e.target.value === "" ? undefined : Number(e.target.value))}
+            onChange={(e) =>
+              onChange("threshold", e.target.value === "" ? undefined : Number(e.target.value))
+            }
             placeholder="0.7"
             aria-label="Rubric pass threshold"
             className={FIELD_CLASSNAME}
@@ -356,7 +368,9 @@ function EvalConfigFields({
             min="0"
             max="1"
             value={typeof config.threshold === "number" ? String(config.threshold) : ""}
-            onChange={(e) => onChange("threshold", e.target.value === "" ? undefined : Number(e.target.value))}
+            onChange={(e) =>
+              onChange("threshold", e.target.value === "" ? undefined : Number(e.target.value))
+            }
             placeholder="0.7"
             aria-label="Judge pass threshold"
             className={FIELD_CLASSNAME}
@@ -387,7 +401,8 @@ function DeterministicChecksField({
   return (
     <>
       <label className={LABEL_CLASSNAME}>
-        Checks (JSON array — e.g. {"[{"}&quot;type&quot;: &quot;contains&quot;, &quot;value&quot;: &quot;ok&quot;{"}]"})
+        Checks (JSON array — e.g. {"[{"}&quot;type&quot;: &quot;contains&quot;, &quot;value&quot;:
+        &quot;ok&quot;{"}]"})
       </label>
       <textarea
         value={text}

@@ -66,7 +66,10 @@ const TOOLS: ToolDefinition[] = [
         body: {
           results: [
             { id: `doc_${seed % 100}`, score: Math.round(((seed % 40) / 100 + 0.6) * 100) / 100 },
-            { id: `doc_${(seed >> 3) % 100}`, score: Math.round((((seed >> 3) % 40) / 100 + 0.5) * 100) / 100 },
+            {
+              id: `doc_${(seed >> 3) % 100}`,
+              score: Math.round((((seed >> 3) % 40) / 100 + 0.5) * 100) / 100,
+            },
           ],
         },
       };

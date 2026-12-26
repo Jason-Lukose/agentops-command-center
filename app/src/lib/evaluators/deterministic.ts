@@ -65,7 +65,7 @@ export function evaluateDeterministic(input: JsonValue, config: DeterministicCon
   if (checks.length === 0) {
     throw new Error(
       'deterministic evaluator config has no recognizable checks: expected a non-empty "checks" array (e.g. { "checks": [{ "type": "contains", "value": "..." }] }), got ' +
-        JSON.stringify(config)
+        JSON.stringify(config),
     );
   }
   const text = toText(input);

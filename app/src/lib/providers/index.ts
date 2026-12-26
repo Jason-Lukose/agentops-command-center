@@ -1,4 +1,5 @@
 import type { Provider } from "../types";
+import { llmMaxOutputTokens } from "../limits";
 import { MockLlmProvider } from "./mockLlmProvider";
 import { OpenAiCompatProvider } from "./openaiCompatProvider";
 
@@ -40,16 +41,21 @@ export function getProvider(): Provider {
     if (missing.length > 0) {
       throw new Error(
         `PROVIDER_MODE="live" requires the following env var(s), which are missing: ` +
-          `${missing.join(", ")}. See .env.example for free-tier presets (Gemini/Groq/OpenRouter).`
+          `${missing.join(", ")}. See .env.example for free-tier presets (Gemini/Groq/OpenRouter).`,
       );
     }
-    cached = new OpenAiCompatProvider({ baseUrl: baseUrl!, apiKey: apiKey!, model: model! });
+    cached = new OpenAiCompatProvider({
+      baseUrl: baseUrl!,
+      apiKey: apiKey!,
+      model: model!,
+      maxOutputTokens: llmMaxOutputTokens(),
+    });
     return cached;
   }
 
   throw new Error(
     `PROVIDER_MODE="${mode}" is not supported. Use "mock" (default, no API keys) or "live" ` +
-      `(real OpenAI-compatible endpoint via LLM_BASE_URL/LLM_API_KEY/LLM_MODEL, see .env.example).`
+      `(real OpenAI-compatible endpoint via LLM_BASE_URL/LLM_API_KEY/LLM_MODEL, see .env.example).`,
   );
 }
 

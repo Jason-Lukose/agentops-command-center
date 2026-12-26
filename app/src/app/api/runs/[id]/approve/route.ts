@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ApiError, withErrorHandling, zodErrorResponse } from "@/lib/errors";
 import { approvalActionSchema } from "@/lib/validation/schemas";
+import { log } from "@/lib/logger";
 import { enqueueRun } from "@/lib/queue";
+import { assertQueueAvailable } from "@/lib/queueGuard";
 import type { RunActionResponse } from "@/lib/types";
 
 interface RouteParams {
@@ -28,9 +30,11 @@ export const POST = withErrorHandling(async (req: NextRequest, { params }: Route
   if (!pendingStep) {
     throw new ApiError(
       "invalid_state",
-      `Run ${id} is awaiting_approval but has no pending approval step execution`
+      `Run ${id} is awaiting_approval but has no pending approval step execution`,
     );
   }
+
+  await assertQueueAvailable();
 
   const run = await prisma.$transaction(async (tx) => {
     await tx.stepExecution.update({
@@ -47,7 +51,7 @@ export const POST = withErrorHandling(async (req: NextRequest, { params }: Route
   try {
     await enqueueRun(id);
   } catch (err) {
-    console.error(`Failed to re-enqueue run ${id} after approval:`, err);
+    log.error("failed to re-enqueue run after approval", { runId: id, err });
     throw new ApiError("internal_error", "Run approved but failed to re-enqueue for execution");
   }
 

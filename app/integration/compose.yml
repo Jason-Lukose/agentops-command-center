@@ -1,0 +1,15 @@
+# Throwaway databases for integration tests. Own project name, own ports, no
+# volumes: nothing here can reach the development database.
+name: agentops-integration
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: test }
+    ports: ["127.0.0.1:55433:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U test -h 127.0.0.1"], interval: 1s, retries: 30 }
+  redis:
+    image: redis:8.2-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:56379:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 1s, retries: 30 }

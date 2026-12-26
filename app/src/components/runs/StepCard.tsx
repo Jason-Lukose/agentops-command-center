@@ -55,9 +55,7 @@ export function StepCard({
           className="flex w-full items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-left transition-colors hover:border-[var(--color-border-strong)]"
         >
           <span className="text-xs font-mono text-[var(--color-foreground-muted)]">#{index + 1}</span>
-          <span className="flex-1 truncate text-sm font-medium">
-            {stepName ?? titleCase(type)}
-          </span>
+          <span className="flex-1 truncate text-sm font-medium">{stepName ?? titleCase(type)}</span>
           {step.retryCount > 0 && (
             <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-300">
               {step.retryCount} retr{step.retryCount === 1 ? "y" : "ies"}

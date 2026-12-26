@@ -1,6 +1,81 @@
-# CLAUDE.md — Operating Rules for This Project
+# AgentOps on Kubernetes
 
-You are operating inside the **AI Project Orchestrator** kit. Follow these rules in every session, with every model.
+## Purpose
+For platform engineers who must run AI workflow software inside their own environment. It makes the existing AgentOps Command Center installable, upgradeable, and recoverable on any Kubernetes cluster.
+
+## Current status
+Milestone: 1 (Audit and harden), built and passing locally, waiting for Jason's review
+Done: tasks 1.1 to 1.12 in `PLAN.md`
+Next: first CI run on a pull request, then Milestone 2 (Helm chart) after approval
+Known issues: a run can be saved but never queued if the web process dies between the two writes (F8 in `docs/AUDIT.md`, planned for Milestone 3)
+
+## Commands
+Run from `app/`.
+
+- Run everything in containers: `docker compose --profile app up --build`
+- Setup for development: `cp .env.example .env && docker compose up -d --wait && npm install && npm run db:generate && npx prisma migrate dev && npm run db:seed`
+- Run for development: `npm run dev` and, in a second terminal, `npm run worker`
+- Test: `npm test`, `npm run test:integration` (needs Docker), `./scripts/smoke.sh` (needs port 3000)
+- Images: `./scripts/check-images.sh`, then `./scripts/check-web-shutdown.sh`
+- End to end, with the app running: `npm run test:e2e`
+- Lint: `npm run lint && npm run typecheck && npm run format:check`
+- Benchmark: none yet
+- Tear down: `docker compose --profile app down` (adding `-v` deletes the local database)
+
+## Architecture
+- **Web and API:** Next.js in `app/src/app`. Saves a run to PostgreSQL, then queues its ID in Redis.
+- **Worker:** `app/src/worker/index.ts` takes the job and calls `app/src/lib/runner.ts`, which runs each step and saves its result.
+- **Queue:** BullMQ, in `app/src/lib/queue.ts`.
+- **LLM providers:** `app/src/lib/providers`, mock by default.
+- **Data:** PostgreSQL through Prisma, in `app/prisma`. It is the source of truth; Redis holds only queue state.
+- **Startup:** `app/src/lib/config.ts` validates settings. The web calls it from `app/src/instrumentation.ts`.
+- **Health:** web in `app/src/app/api/health`, worker in `app/src/worker/healthServer.ts` (port 8081).
+- **Logs:** `app/src/lib/logger.ts`. Its field list is closed on purpose, so do not add a field for prompts or run data.
+- **Limits:** `app/src/lib/limits.ts`.
+- **Images:** `app/Dockerfile`, targets `web` and `worker`. **CI:** `.github/workflows/ci.yml`.
+- **Helm chart:** not built yet.
+
+## Rules that must never break
+- The original 135 tests stay green. (Starting point)
+- Liveness checks only the process. Readiness checks required dependencies. (K-02)
+- SIGTERM never loses a run. The worker stops at a step boundary and returns the job to the queue. (K-03, K-17)
+- Missing or invalid configuration stops startup with a clear error. (K-04)
+- Never log secrets, API keys, or prompts. (K-05)
+- Containers run as non-root from pinned images. (K-01)
+- The chart references existing Secrets. Real secrets never go in values files or Git. (K-10, G-05)
+- Redis persists its data and uses `noeviction`. (K-11)
+- Migrations run in one controlled job, and old and new app versions can run together. (K-15, K-16)
+- A backup counts only after it has been restored into a fresh cluster. (K-19)
+- Every LLM workflow has a token limit, a timeout, and a maximum step count. (G-15)
+- Synthetic data only. (G-06)
+- No new product features, service mesh, multi-cluster setup, or custom operator. (Out of scope)
+
+## Conventions
+- Work one milestone at a time. At the end, run the acceptance checks, show the real output, quiz Jason on the design, and stop for approval.
+- Small commits with clear messages. Do not commit code Jason cannot explain. (G-08)
+- API errors use `ApiError` and `withErrorHandling` in `app/src/lib/errors.ts`.
+- Unit tests live in `__tests__` folders beside the code. Tests needing real services live in `app/integration`.
+- Log with `log` from `logger.ts`, never `console`.
+- Pin GitHub Actions to a full commit SHA and base images to a digest.
+- Every MUST maps to a test or a written check in `docs/ACCEPTANCE.md`. (G-04)
+- Save benchmarks in `docs/results/` with date, commit, hardware, command, and raw output. (G-09)
+
+## Decisions
+- [0001 Dependency versions](docs/adr/0001-dependency-versions.md)
+- [0002 Worker shutdown](docs/adr/0002-worker-shutdown.md)
+- [0003 Readiness](docs/adr/0003-readiness.md)
+- [0004 Container images](docs/adr/0004-container-images.md)
+- Agreed on 2026-12-25: see "Decisions made by Jason" in `PLAN.md`
+- Original app decisions: `docs/DECISIONS.md`
+
+## Measured results
+None yet. Never write an estimate here.
+
+---
+
+# Operating rules from the original project kit
+
+These still apply. For the Kubernetes work, `PLAN.md` replaces `tasks/NEXT_ACTIONS.md` as the work queue, major decisions go in `docs/adr/`, and the milestone approval stops above replace the auto-advancing `/start-project` loop. Kubernetes, CI, autoscaling, and Grafana are required by the project, so the anti-overbuilding rules do not block them.
 
 ## Prime directives
 

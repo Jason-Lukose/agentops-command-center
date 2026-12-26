@@ -9,7 +9,9 @@ function ctx(overrides: Partial<ExecutorContext>): ExecutorContext {
     config: { promptTemplate: "Summarize: {{article.body}}" },
     priorOutputs: [],
     runInput: { article: { body: "hello world" } },
-    provider: overrides.provider ?? { complete: async () => ({ raw: "ok", tokensIn: 1, tokensOut: 1, costEstimate: 0 }) },
+    provider: overrides.provider ?? {
+      complete: async () => ({ raw: "ok", tokensIn: 1, tokensOut: 1, costEstimate: 0 }),
+    },
     ...overrides,
   };
 }
@@ -19,7 +21,12 @@ describe("runLlmPromptStep", () => {
     const provider: Provider = {
       complete: async (req) => {
         expect(req.prompt).toContain("hello world");
-        return { raw: JSON.stringify({ summary: "a summary" }), tokensIn: 42, tokensOut: 7, costEstimate: 0.001 };
+        return {
+          raw: JSON.stringify({ summary: "a summary" }),
+          tokensIn: 42,
+          tokensOut: 7,
+          costEstimate: 0.001,
+        };
       },
     };
     const result = await runLlmPromptStep(ctx({ provider }));

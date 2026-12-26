@@ -30,14 +30,21 @@ await shoot(`/runs/${succeededTriage.id}`, "trace-viewer", async () => {
   // expand a couple of step cards so the trace shows I/O panels
   const stepButtons = page.getByRole("button").filter({ hasText: /Classify|Draft|Quality|Summarize/i });
   const n = await stepButtons.count();
-  for (let i = 0; i < Math.min(n, 2); i++) await stepButtons.nth(i).click().catch(() => {});
+  for (let i = 0; i < Math.min(n, 2); i++)
+    await stepButtons
+      .nth(i)
+      .click()
+      .catch(() => {});
   await page.waitForTimeout(800);
 });
 await shoot(`/workflows/${triage.id}`, "builder");
 await shoot("/evaluations", "evaluations");
 if (awaiting) {
   await shoot(`/runs/${awaiting.id}`, "approval", async () => {
-    const approvalCard = page.getByRole("button").filter({ hasText: /Review|Approval|Human/i }).first();
+    const approvalCard = page
+      .getByRole("button")
+      .filter({ hasText: /Review|Approval|Human/i })
+      .first();
     await approvalCard.click().catch(() => {});
     await page.waitForTimeout(600);
   });

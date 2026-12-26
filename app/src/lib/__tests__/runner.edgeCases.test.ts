@@ -47,7 +47,7 @@ describe("executeRun — run for an unknown id", () => {
     const run = makeRun();
     const { prisma } = createFakePrisma({ id: "wf_1", steps: [] }, run);
     await expect(
-      executeRun("does_not_exist", { prisma: prisma as unknown as PrismaClient, provider: okProvider })
+      executeRun("does_not_exist", { prisma: prisma as unknown as PrismaClient, provider: okProvider }),
     ).resolves.toBeUndefined();
   });
 });

@@ -1,0 +1,6 @@
+# Used only by smoke.sh: own names and volumes, and no database ports, so it
+# cannot touch the development database.
+name: agentops-smoke
+services:
+  postgres: { container_name: !reset null, ports: !reset [] }
+  redis: { container_name: !reset null, ports: !reset [] }

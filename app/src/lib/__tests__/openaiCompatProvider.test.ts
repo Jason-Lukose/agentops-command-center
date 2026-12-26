@@ -155,7 +155,7 @@ describe("OpenAiCompatProvider", () => {
             err.name = "AbortError";
             reject(err);
           });
-        })
+        }),
     );
     const provider = new OpenAiCompatProvider({
       baseUrl: "https://example.test/v1",

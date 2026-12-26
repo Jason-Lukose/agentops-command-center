@@ -1,4 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { stepTimeoutMs } from "./limits";
+import { log, withLogContext } from "./logger";
 import { runExecutor, isRetryable } from "./executors";
 import { persistEvaluationResult } from "./evaluators";
 import { getProvider } from "./providers";
@@ -13,9 +15,16 @@ const TERMINAL_RUN_STATUSES = new Set<RunStatus>(["succeeded", "failed", "cancel
 const TERMINAL_RUN_STATUS_LIST: RunStatus[] = Array.from(TERMINAL_RUN_STATUSES);
 const DONE_STEP_STATUSES = new Set(["succeeded", "skipped"]);
 
+/** "interrupted" means the worker is stopping and the run still has steps to do. */
+export type RunOutcome = "interrupted" | void;
+
 export interface RunnerDeps {
   prisma: PrismaClient;
   provider?: Provider;
+  /** Aborted when the worker is asked to stop. */
+  shutdown?: AbortSignal;
+  /** Overrides STEP_TIMEOUT_SECONDS, for tests. */
+  stepTimeoutMs?: number;
 }
 
 /**
@@ -30,13 +39,18 @@ export interface RunnerDeps {
  * config templates (see src/lib/template.ts), which executors resolve
  * against the full prior-output list, not just the immediate predecessor.
  */
-export async function executeRun(runId: string, deps: RunnerDeps): Promise<void> {
+export function executeRun(runId: string, deps: RunnerDeps): Promise<RunOutcome> {
+  return withLogContext({ runId }, () => executeRunSteps(runId, deps));
+}
+
+async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<RunOutcome> {
   const { prisma } = deps;
   const provider = deps.provider ?? getProvider();
+  const timeLimitMs = deps.stepTimeoutMs ?? stepTimeoutMs();
 
   const run = await prisma.run.findUnique({ where: { id: runId } });
   if (!run) {
-    console.error(`runner: run ${runId} not found`);
+    log.error("run not found");
     return;
   }
   if (TERMINAL_RUN_STATUSES.has(run.status)) {
@@ -82,7 +96,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     // The run reached a terminal status (e.g. canceled) between our initial
     // load and this write — most likely the worker-start/cancel TOCTOU race.
     // Bail out without resurrecting it.
-    console.warn(`runner: run ${runId} left terminal status before start-running write; aborting`);
+    log.warn("run already finished; not starting it");
     return;
   }
 
@@ -108,8 +122,10 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
       // the run on the pass that produced it.
       break;
     }
+    if (deps.shutdown?.aborted) return handBack(prisma, runId);
 
-    const resolvedInput: JsonValue = i === 0 ? (run.input as JsonValue) : priorOutputs[priorOutputs.length - 1] ?? null;
+    const resolvedInput: JsonValue =
+      i === 0 ? (run.input as JsonValue) : (priorOutputs[priorOutputs.length - 1] ?? null);
     const stepStart = Date.now();
 
     await prisma.stepExecution.update({
@@ -117,23 +133,43 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
       data: { status: "running", input: (resolvedInput ?? Prisma.JsonNull) as Prisma.InputJsonValue },
     });
 
+    // One time limit covers every attempt. The provider gets the signal so it can
+    // cancel its request; the race below holds even if it ignores the signal.
+    const timeLimit = AbortSignal.timeout(timeLimitMs);
+    const timedOut = new Promise<never>((_, reject) => {
+      timeLimit.addEventListener("abort", () =>
+        reject(new Error(`Step passed its time limit of ${timeLimitMs / 1000} seconds`)),
+      );
+    });
+    timedOut.catch(() => {}); // Also fires after a step that finished in time.
+    const limitedProvider: Provider = {
+      complete: (req) => provider.complete({ ...req, signal: timeLimit }),
+    };
+
     let retryCount = 0;
     let outcome: Awaited<ReturnType<typeof runExecutor>> | undefined;
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
-        outcome = await runExecutor(step.type, {
+        const attempted = runExecutor(step.type, {
           input: resolvedInput,
           config: step.config as JsonValue,
           priorOutputs,
           runInput: run.input as JsonValue,
-          provider,
+          provider: limitedProvider,
         });
+        outcome = await Promise.race([attempted, timedOut]);
         break;
       } catch (err) {
-        const transient = err instanceof ProviderTransientError;
+        const transient = err instanceof ProviderTransientError && !timeLimit.aborted;
         if (transient && isRetryable(step.type) && attempt < MAX_RETRIES) {
+          if (deps.shutdown?.aborted) {
+            // Leave the remaining attempts to the next worker.
+            await prisma.stepExecution.update({ where: { id: execution.id }, data: { status: "pending" } });
+            return handBack(prisma, runId);
+          }
           retryCount += 1;
+          log.warn("step retrying", { stepId: step.id, stepType: step.type, attempt: retryCount, err });
           continue;
         }
         outcome = {
@@ -164,7 +200,21 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
       },
     });
 
-    if (step.type === "eval" && result.status === "succeeded" && result.output && typeof result.output === "object") {
+    // The error text can quote run data, so it stays in the trace, not the log.
+    log.info("step finished", {
+      stepId: step.id,
+      stepType: step.type,
+      position: step.position,
+      status: result.status,
+      durationMs: latencyMs,
+    });
+
+    if (
+      step.type === "eval" &&
+      result.status === "succeeded" &&
+      result.output &&
+      typeof result.output === "object"
+    ) {
       const evalOutput = result.output as { score?: unknown; passed?: unknown; details?: unknown };
       const evaluatorType = (step.config as { evaluatorType?: string }).evaluatorType;
       if (
@@ -176,7 +226,11 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
           runId,
           stepExecutionId: execution.id,
           evaluatorType,
-          result: { score: evalOutput.score, passed: evalOutput.passed, details: (evalOutput.details ?? {}) as JsonValue },
+          result: {
+            score: evalOutput.score,
+            passed: evalOutput.passed,
+            details: (evalOutput.details ?? {}) as JsonValue,
+          },
         });
       }
     }
@@ -187,7 +241,7 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
         data: { status: "awaiting_approval" },
       });
       if (guarded.count === 0) {
-        console.warn(`runner: run ${runId} already terminal; skipping awaiting_approval write`);
+        log.warn("run already finished; skipping awaiting_approval");
       }
       return; // Job completes cleanly; resume is driven by approve/reject.
     }
@@ -211,7 +265,9 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
         },
       });
       if (guarded.count === 0) {
-        console.warn(`runner: run ${runId} already terminal; skipping failed write`);
+        log.warn("run already finished; skipping failed");
+      } else {
+        log.info("run finished", { status: "failed" });
       }
       return;
     }
@@ -231,8 +287,17 @@ export async function executeRun(runId: string, deps: RunnerDeps): Promise<void>
     },
   });
   if (guarded.count === 0) {
-    console.warn(`runner: run ${runId} already terminal; skipping succeeded write`);
+    log.warn("run already finished; skipping succeeded");
+  } else {
+    log.info("run finished", { status: "succeeded" });
   }
+}
+
+/** Shows the run as queued again. The worker returns its job to the queue. */
+async function handBack(prisma: PrismaClient, runId: string): Promise<RunOutcome> {
+  await prisma.run.updateMany({ where: { id: runId, status: "running" }, data: { status: "queued" } });
+  log.info("run handed back to the queue");
+  return "interrupted";
 }
 
 // Run latency = sum of step execution time. Wall-clock (finishedAt - startedAt)

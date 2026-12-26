@@ -11,7 +11,10 @@ const dbMock = vi.hoisted(() => ({ prisma: {} as Record<string, unknown> }));
 vi.mock("@/lib/db", () => ({ prisma: dbMock.prisma }));
 
 const queueMock = vi.hoisted(() => ({ enqueueRun: vi.fn(async () => {}) }));
-vi.mock("@/lib/queue", () => ({ enqueueRun: queueMock.enqueueRun }));
+vi.mock("@/lib/queue", () => ({
+  enqueueRun: queueMock.enqueueRun,
+  pingQueue: async () => {},
+}));
 
 import { GET, POST } from "@/app/api/runs/route";
 
@@ -35,13 +38,22 @@ function jsonReq(url: string, method: string, body?: unknown) {
 
 function seedWorkflow(id = "wf_1") {
   fake.workflows.set(id, { id, name: "wf", description: null, createdAt: new Date(), updatedAt: new Date() });
-  fake.workflowSteps.set("s0", { id: "s0", workflowId: id, position: 0, type: "transform", name: "x", config: { expression: "a" } });
+  fake.workflowSteps.set("s0", {
+    id: "s0",
+    workflowId: id,
+    position: 0,
+    type: "transform",
+    name: "x",
+    config: { expression: "a" },
+  });
 }
 
 describe("POST /api/runs", () => {
   it("creates a queued run, returns 202, and enqueues a job", async () => {
     seedWorkflow();
-    const res = await POST(jsonReq("http://localhost/api/runs", "POST", { workflowId: "wf_1", input: { a: 1 } }));
+    const res = await POST(
+      jsonReq("http://localhost/api/runs", "POST", { workflowId: "wf_1", input: { a: 1 } }),
+    );
     expect(res.status).toBe(202);
     const body = await res.json();
     expect(body.run.status).toBe("queued");
@@ -65,7 +77,9 @@ describe("POST /api/runs", () => {
   });
 
   it("returns 404 not_found for an unknown workflowId and does not create a run", async () => {
-    const res = await POST(jsonReq("http://localhost/api/runs", "POST", { workflowId: "missing", input: {} }));
+    const res = await POST(
+      jsonReq("http://localhost/api/runs", "POST", { workflowId: "missing", input: {} }),
+    );
     expect(res.status).toBe(404);
     const body = await res.json();
     expect(body.error.code).toBe("not_found");
@@ -89,9 +103,42 @@ describe("GET /api/runs", () => {
   it("lists runs filtered by workflowId and status", async () => {
     seedWorkflow("wf_1");
     seedWorkflow("wf_2");
-    fake.runs.set("r1", { id: "r1", workflowId: "wf_1", status: "succeeded", input: {}, output: null, errorMessage: null, startedAt: null, finishedAt: null, latencyMs: 10, createdAt: new Date() });
-    fake.runs.set("r2", { id: "r2", workflowId: "wf_1", status: "failed", input: {}, output: null, errorMessage: "x", startedAt: null, finishedAt: null, latencyMs: 5, createdAt: new Date() });
-    fake.runs.set("r3", { id: "r3", workflowId: "wf_2", status: "succeeded", input: {}, output: null, errorMessage: null, startedAt: null, finishedAt: null, latencyMs: 1, createdAt: new Date() });
+    fake.runs.set("r1", {
+      id: "r1",
+      workflowId: "wf_1",
+      status: "succeeded",
+      input: {},
+      output: null,
+      errorMessage: null,
+      startedAt: null,
+      finishedAt: null,
+      latencyMs: 10,
+      createdAt: new Date(),
+    });
+    fake.runs.set("r2", {
+      id: "r2",
+      workflowId: "wf_1",
+      status: "failed",
+      input: {},
+      output: null,
+      errorMessage: "x",
+      startedAt: null,
+      finishedAt: null,
+      latencyMs: 5,
+      createdAt: new Date(),
+    });
+    fake.runs.set("r3", {
+      id: "r3",
+      workflowId: "wf_2",
+      status: "succeeded",
+      input: {},
+      output: null,
+      errorMessage: null,
+      startedAt: null,
+      finishedAt: null,
+      latencyMs: 1,
+      createdAt: new Date(),
+    });
 
     const res = await GET(jsonReq("http://localhost/api/runs?workflowId=wf_1&status=succeeded", "GET"));
     const body = await res.json();

@@ -32,8 +32,8 @@ export const GET = withErrorHandling(async (req: NextRequest) => {
         prisma.evaluationResult.aggregate({
           where: { evaluatorType, ...(workflowId ? { run: { workflowId } } : {}) },
           _avg: { score: true },
-        })
-      )
+        }),
+      ),
     ),
   ]);
 
@@ -56,9 +56,18 @@ export const GET = withErrorHandling(async (req: NextRequest) => {
     failedStepCount,
     recentRuns,
     evalScores: {
-      deterministic: evalAggregates[0]._avg.score !== null ? Math.round(evalAggregates[0]._avg.score! * 1000) / 1000 : null,
-      rubric: evalAggregates[1]._avg.score !== null ? Math.round(evalAggregates[1]._avg.score! * 1000) / 1000 : null,
-      llm_judge: evalAggregates[2]._avg.score !== null ? Math.round(evalAggregates[2]._avg.score! * 1000) / 1000 : null,
+      deterministic:
+        evalAggregates[0]._avg.score !== null
+          ? Math.round(evalAggregates[0]._avg.score! * 1000) / 1000
+          : null,
+      rubric:
+        evalAggregates[1]._avg.score !== null
+          ? Math.round(evalAggregates[1]._avg.score! * 1000) / 1000
+          : null,
+      llm_judge:
+        evalAggregates[2]._avg.score !== null
+          ? Math.round(evalAggregates[2]._avg.score! * 1000) / 1000
+          : null,
     },
   };
   return NextResponse.json(body);

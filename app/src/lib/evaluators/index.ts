@@ -13,7 +13,7 @@ export async function runEvaluator(
   evaluatorType: EvaluatorType,
   input: JsonValue,
   config: JsonValue,
-  provider: Provider
+  provider: Provider,
 ): Promise<EvaluatorResult> {
   const cfg = (config ?? {}) as Record<string, unknown>;
   switch (evaluatorType) {
@@ -34,7 +34,7 @@ export async function persistEvaluationResult(
     stepExecutionId: string | null;
     evaluatorType: EvaluatorType;
     result: EvaluatorResult;
-  }
+  },
 ) {
   return prisma.evaluationResult.create({
     data: {

@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import { runApprovalStep } from "@/lib/executors/approval.executor";
 import type { ExecutorContext, Provider } from "@/lib/types";
 
-const noopProvider: Provider = { complete: async () => ({ raw: "", tokensIn: 0, tokensOut: 0, costEstimate: 0 }) };
+const noopProvider: Provider = {
+  complete: async () => ({ raw: "", tokensIn: 0, tokensOut: 0, costEstimate: 0 }),
+};
 
 describe("runApprovalStep", () => {
   it("always sets status awaiting_approval and halts", async () => {

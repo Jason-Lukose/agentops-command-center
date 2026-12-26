@@ -100,7 +100,9 @@ export function createFakePrisma(workflow: { id: string; steps: FakeWorkflowStep
     },
     stepExecution: {
       findMany: async ({ where }: { where: { runId: string } }) =>
-        [...stepExecutions.values()].filter((e) => e.runId === where.runId).sort((a, b) => a.position - b.position),
+        [...stepExecutions.values()]
+          .filter((e) => e.runId === where.runId)
+          .sort((a, b) => a.position - b.position),
       createMany: async ({ data }: { data: Array<Partial<FakeStepExecution>> }) => {
         for (const item of data) {
           const id = nextId("se");
@@ -148,7 +150,9 @@ export function createFakePrisma(workflow: { id: string; steps: FakeWorkflowStep
         return { count };
       },
       findFirst: async ({ where }: { where: Record<string, unknown> }) =>
-        [...stepExecutions.values()].find((e) => matchesWhere(e as unknown as Record<string, unknown>, where)) ?? null,
+        [...stepExecutions.values()].find((e) =>
+          matchesWhere(e as unknown as Record<string, unknown>, where),
+        ) ?? null,
       aggregate: async ({ where }: { where: { runId: string } }) => {
         const sum = [...stepExecutions.values()]
           .filter((e) => e.runId === where.runId)

@@ -14,7 +14,7 @@ export interface LlmJudgeConfig {
 export async function evaluateLlmJudge(
   input: JsonValue,
   config: LlmJudgeConfig,
-  provider: Provider
+  provider: Provider,
 ): Promise<EvaluatorResult> {
   const text = typeof input === "string" ? input : JSON.stringify(input ?? null);
   const rubric = config.rubric ?? "Does the output satisfy the intent of the task?";
@@ -27,7 +27,12 @@ export async function evaluateLlmJudge(
   let score = 0.5;
   let rationale = "unparseable judge completion; defaulted to neutral score";
   try {
-    const parsed = JSON.parse(result.raw.trim().replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/, ""));
+    const parsed = JSON.parse(
+      result.raw
+        .trim()
+        .replace(/^```(?:json)?\s*\n?/i, "")
+        .replace(/\n?```\s*$/, ""),
+    );
     if (typeof parsed.score === "number") score = parsed.score;
     if (typeof parsed.rationale === "string") rationale = parsed.rationale;
   } catch {

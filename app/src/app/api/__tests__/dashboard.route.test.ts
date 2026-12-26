@@ -156,7 +156,13 @@ describe("GET /api/dashboard — aggregation math", () => {
   });
 
   it("filters everything by workflowId when provided", async () => {
-    fake.workflows.set("wf_2", { id: "wf_2", name: "other", description: null, createdAt: new Date(), updatedAt: new Date() });
+    fake.workflows.set("wf_2", {
+      id: "wf_2",
+      name: "other",
+      description: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     fake.runs.set("r5", { ...baseRun("r5", { status: "succeeded", latencyMs: 999 }), workflowId: "wf_2" });
 
     const res = await GET(jsonReq("http://localhost/api/dashboard?workflowId=wf_2"));

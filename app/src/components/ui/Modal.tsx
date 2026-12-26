@@ -25,7 +25,7 @@ export function Modal({
     const panel = panelRef.current;
     const focusables = () =>
       panel?.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
       ) ?? [];
 
     focusables()[0]?.focus();

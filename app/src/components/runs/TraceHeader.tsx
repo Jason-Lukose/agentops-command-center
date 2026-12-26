@@ -30,9 +30,7 @@ export function TraceHeader({
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs text-[var(--color-foreground-muted)]">
-            {workflowName ?? "Workflow"}
-          </p>
+          <p className="text-xs text-[var(--color-foreground-muted)]">{workflowName ?? "Workflow"}</p>
           <h2 className="mt-0.5 font-mono text-sm text-[var(--color-foreground-muted)]">{run.id}</h2>
         </div>
         <div className="flex items-center gap-2">
@@ -62,8 +60,8 @@ export function TraceHeader({
 
       {run.status === "queued" && (
         <p className="mt-3 rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-xs text-[var(--color-foreground-muted)]">
-          Waiting for the worker to pick this up. If this persists, check that the worker process
-          is running (<code className="font-mono">npm run worker</code>).
+          Waiting for the worker to pick this up. If this persists, check that the worker process is running (
+          <code className="font-mono">npm run worker</code>).
         </p>
       )}
 
@@ -79,7 +77,10 @@ export function TraceHeader({
 
       <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-5">
         <Stat label="Latency" value={formatLatency(run.latencyMs)} />
-        <Stat label="Tokens in/out" value={`${formatTokens(totalTokensIn)} / ${formatTokens(totalTokensOut)}`} />
+        <Stat
+          label="Tokens in/out"
+          value={`${formatTokens(totalTokensIn)} / ${formatTokens(totalTokensOut)}`}
+        />
         <Stat label="Cost (est.)" value={formatCost(totalCost)} />
         <Stat label="Started" value={run.startedAt ? relativeTime(run.startedAt) : "—"} />
         <Stat label="Finished" value={run.finishedAt ? relativeTime(run.finishedAt) : "—"} />

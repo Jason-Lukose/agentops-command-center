@@ -70,7 +70,7 @@ export class MockLlmProvider implements Provider {
 
     if (this.rng() < this.failureRate) {
       throw new ProviderTransientError(
-        `Mock provider transient failure: upstream timeout after ${latencyMs}ms`
+        `Mock provider transient failure: upstream timeout after ${latencyMs}ms`,
       );
     }
 
@@ -123,7 +123,7 @@ export class MockLlmProvider implements Provider {
       const sentenceCount = 2 + (seed % 2);
       const sentences = Array.from(
         { length: sentenceCount },
-        (_, i) => `Key point ${i + 1} distilled from the source content, seed ${seed % 997}.`
+        (_, i) => `Key point ${i + 1} distilled from the source content, seed ${seed % 997}.`,
       );
       return sentences.join(" ");
     }

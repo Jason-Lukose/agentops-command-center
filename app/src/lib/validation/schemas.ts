@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_WORKFLOW_STEPS } from "../limits";
 
 // Reusable JSON value schema (mirrors JsonValue in types.ts).
 export const jsonValueSchema: z.ZodType<unknown> = z.lazy(() =>
@@ -9,7 +10,7 @@ export const jsonValueSchema: z.ZodType<unknown> = z.lazy(() =>
     z.null(),
     z.array(jsonValueSchema),
     z.record(z.string(), jsonValueSchema),
-  ])
+  ]),
 );
 
 export const stepTypeSchema = z.enum(["llm_prompt", "tool_api", "transform", "approval", "eval"]);
@@ -23,7 +24,10 @@ export const workflowStepInputSchema = z.object({
 export const workflowCreateSchema = z.object({
   name: z.string().min(1, "name is required"),
   description: z.string().optional(),
-  steps: z.array(workflowStepInputSchema).min(1, "at least one step is required"),
+  steps: z
+    .array(workflowStepInputSchema)
+    .min(1, "at least one step is required")
+    .max(MAX_WORKFLOW_STEPS, `at most ${MAX_WORKFLOW_STEPS} steps are allowed`),
 });
 
 export const workflowUpdateSchema = workflowCreateSchema;

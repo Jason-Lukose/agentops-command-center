@@ -25,14 +25,33 @@ function makeRun(overrides: Partial<FakeRun> = {}): FakeRun {
 }
 
 const okProvider: Provider = {
-  complete: async () => ({ raw: JSON.stringify({ summary: "a summary" }), tokensIn: 5, tokensOut: 3, costEstimate: 0.0001 }),
+  complete: async () => ({
+    raw: JSON.stringify({ summary: "a summary" }),
+    tokensIn: 5,
+    tokensOut: 3,
+    costEstimate: 0.0001,
+  }),
 };
 
 describe("executeRun — ordering + success", () => {
   it("runs steps in position order and marks the run succeeded", async () => {
     const steps: FakeWorkflowStep[] = [
-      { id: "s0", workflowId: "wf_1", position: 0, type: "llm_prompt", name: "Summarize", config: { promptTemplate: "Summarize: {{article.body}}" } },
-      { id: "s1", workflowId: "wf_1", position: 1, type: "transform", name: "Extract", config: { expression: "JSON.parse(steps[0].output.raw)" } },
+      {
+        id: "s0",
+        workflowId: "wf_1",
+        position: 0,
+        type: "llm_prompt",
+        name: "Summarize",
+        config: { promptTemplate: "Summarize: {{article.body}}" },
+      },
+      {
+        id: "s1",
+        workflowId: "wf_1",
+        position: 1,
+        type: "transform",
+        name: "Extract",
+        config: { expression: "JSON.parse(steps[0].output.raw)" },
+      },
     ];
     const run = makeRun();
     const { prisma, runs, stepExecutions } = createFakePrisma(makeWorkflow(steps), run);
@@ -53,9 +72,30 @@ describe("executeRun — ordering + success", () => {
 describe("executeRun — stop-on-failure", () => {
   it("marks the failing step failed and all subsequent steps skipped", async () => {
     const steps: FakeWorkflowStep[] = [
-      { id: "s0", workflowId: "wf_1", position: 0, type: "transform", name: "Bad", config: { expression: "missing.path" } },
-      { id: "s1", workflowId: "wf_1", position: 1, type: "transform", name: "Never runs", config: { expression: "article.body" } },
-      { id: "s2", workflowId: "wf_1", position: 2, type: "transform", name: "Never runs 2", config: { expression: "article.body" } },
+      {
+        id: "s0",
+        workflowId: "wf_1",
+        position: 0,
+        type: "transform",
+        name: "Bad",
+        config: { expression: "missing.path" },
+      },
+      {
+        id: "s1",
+        workflowId: "wf_1",
+        position: 1,
+        type: "transform",
+        name: "Never runs",
+        config: { expression: "article.body" },
+      },
+      {
+        id: "s2",
+        workflowId: "wf_1",
+        position: 2,
+        type: "transform",
+        name: "Never runs 2",
+        config: { expression: "article.body" },
+      },
     ];
     const run = makeRun();
     const { prisma, runs, stepExecutions } = createFakePrisma(makeWorkflow(steps), run);
@@ -85,7 +125,14 @@ describe("executeRun — retry on transient failure", () => {
       },
     };
     const steps: FakeWorkflowStep[] = [
-      { id: "s0", workflowId: "wf_1", position: 0, type: "llm_prompt", name: "Flaky", config: { promptTemplate: "go" } },
+      {
+        id: "s0",
+        workflowId: "wf_1",
+        position: 0,
+        type: "llm_prompt",
+        name: "Flaky",
+        config: { promptTemplate: "go" },
+      },
     ];
     const run = makeRun();
     const { prisma, runs, stepExecutions } = createFakePrisma(makeWorkflow(steps), run);
@@ -108,11 +155,23 @@ describe("executeRun — retry on transient failure", () => {
           const { ProviderTransientError } = await import("@/lib/providers/provider");
           throw new ProviderTransientError("simulated judge timeout");
         }
-        return { raw: JSON.stringify({ score: 0.9, rationale: "fine" }), tokensIn: 1, tokensOut: 1, costEstimate: 0 };
+        return {
+          raw: JSON.stringify({ score: 0.9, rationale: "fine" }),
+          tokensIn: 1,
+          tokensOut: 1,
+          costEstimate: 0,
+        };
       },
     };
     const steps: FakeWorkflowStep[] = [
-      { id: "s0", workflowId: "wf_1", position: 0, type: "eval", name: "Judge", config: { evaluatorType: "llm_judge", threshold: 0.7 } },
+      {
+        id: "s0",
+        workflowId: "wf_1",
+        position: 0,
+        type: "eval",
+        name: "Judge",
+        config: { evaluatorType: "llm_judge", threshold: 0.7 },
+      },
     ];
     const run = makeRun();
     const { prisma, runs, stepExecutions, evaluationResults } = createFakePrisma(makeWorkflow(steps), run);
@@ -131,7 +190,14 @@ describe("executeRun — retry on transient failure", () => {
 describe("executeRun — cancel/worker-start race (B6)", () => {
   it("does not resurrect a run canceled between the initial load and the start-running write", async () => {
     const steps: FakeWorkflowStep[] = [
-      { id: "s0", workflowId: "wf_1", position: 0, type: "transform", name: "x", config: { expression: "article.body" } },
+      {
+        id: "s0",
+        workflowId: "wf_1",
+        position: 0,
+        type: "transform",
+        name: "x",
+        config: { expression: "article.body" },
+      },
     ];
     const run = makeRun({ status: "queued" });
     const { prisma, runs, stepExecutions } = createFakePrisma(makeWorkflow(steps), run);
@@ -156,14 +222,23 @@ describe("executeRun — cancel/worker-start race (B6)", () => {
     const finalRun = runs.get(run.id)!;
     expect(finalRun.status).toBe("canceled");
     // The runner must not have created/advanced step executions past the race.
-    expect([...stepExecutions.values()].every((e) => e.status === "pending" || e.status === "skipped")).toBe(true);
+    expect([...stepExecutions.values()].every((e) => e.status === "pending" || e.status === "skipped")).toBe(
+      true,
+    );
   });
 });
 
 describe("executeRun — idempotency", () => {
   it("is a no-op on a run that is already terminal", async () => {
     const steps: FakeWorkflowStep[] = [
-      { id: "s0", workflowId: "wf_1", position: 0, type: "transform", name: "x", config: { expression: "article.body" } },
+      {
+        id: "s0",
+        workflowId: "wf_1",
+        position: 0,
+        type: "transform",
+        name: "x",
+        config: { expression: "article.body" },
+      },
     ];
     const run = makeRun({ status: "succeeded", finishedAt: new Date(), latencyMs: 100 });
     const { prisma, runs } = createFakePrisma(makeWorkflow(steps), run);

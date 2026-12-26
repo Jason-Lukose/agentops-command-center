@@ -17,7 +17,7 @@ export const POST = withErrorHandling(async (_req: NextRequest, { params }: Rout
   if (!CANCELABLE_STATUSES.has(existing.status)) {
     throw new ApiError(
       "invalid_state",
-      `Run ${id} cannot be canceled from status "${existing.status}" (only queued/awaiting_approval are cancelable)`
+      `Run ${id} cannot be canceled from status "${existing.status}" (only queued/awaiting_approval are cancelable)`,
     );
   }
 

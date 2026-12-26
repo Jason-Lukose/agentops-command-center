@@ -31,14 +31,12 @@ test.describe("guided demo path", () => {
           "This e2e suite runs against a LIVE local stack — start Docker " +
           "Postgres/Redis, `npm run dev`, and `npm run worker` (and " +
           "`npm run db:seed` at least once) before running `npm run test:e2e`. " +
-          `Original error: ${err instanceof Error ? err.message : String(err)}`
+          `Original error: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   });
 
-  test("run demo workflow -> approve -> succeeded trace with 6 steps and eval results", async ({
-    page,
-  }) => {
+  test("run demo workflow -> approve -> succeeded trace with 6 steps and eval results", async ({ page }) => {
     // 1. Dashboard loads with metric cards + recent runs table.
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
@@ -73,9 +71,10 @@ test.describe("guided demo path", () => {
     // Approve/Reject actions are revealed — the trace viewer only
     // auto-expands a step on initial mount if it's already
     // awaiting_approval/failed; a step that transitions into that status
-    // later (via polling) stays collapsed until clicked, matching the
-    // existing manual screenshot-capture script's behavior.
-    await page.getByRole("button", { name: /Human Review/ }).click();
+    // later (via polling) stays collapsed until clicked. Either can happen
+    // here, so only click when it is closed: a blind click would close it.
+    const reviewCard = page.getByRole("button", { name: /Human Review/ });
+    if ((await reviewCard.getAttribute("aria-expanded")) !== "true") await reviewCard.click();
     await page.getByRole("button", { name: "Approve" }).click();
 
     // 6. Wait for the run to reach "Succeeded" (retries can add real time).

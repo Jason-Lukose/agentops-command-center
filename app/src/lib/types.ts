@@ -15,19 +15,13 @@ import type {
 
 export type { StepType, RunStatus, StepStatus, EvaluatorType };
 
-export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: JsonValue }
-  | JsonValue[];
+export type JsonValue = string | number | boolean | null | { [key: string]: JsonValue } | JsonValue[];
 
 // ---------------------------------------------------------------------------
 // Error envelope — docs/API_SPEC.md "Conventions"
 // ---------------------------------------------------------------------------
 
-export type ErrorCode = "validation_error" | "not_found" | "invalid_state" | "internal_error";
+export type ErrorCode = "validation_error" | "not_found" | "invalid_state" | "unavailable" | "internal_error";
 
 export interface ErrorResponse {
   error: {
@@ -134,6 +128,8 @@ export interface ProviderCompletionRequest {
   prompt: string;
   model?: string;
   temperature?: number;
+  /** Aborted when the step runs out of time. */
+  signal?: AbortSignal;
 }
 
 export interface ProviderCompletionResult {

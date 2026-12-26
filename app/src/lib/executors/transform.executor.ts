@@ -47,7 +47,10 @@ function evaluateSafeExpression(expression: string, context: Record<string, unkn
     }
     // Real LLMs often wrap JSON in markdown code fences despite instructions;
     // strip a single leading/trailing ```...``` fence before parsing.
-    const unfenced = raw.trim().replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/, "");
+    const unfenced = raw
+      .trim()
+      .replace(/^```(?:json)?\s*\n?/i, "")
+      .replace(/\n?```\s*$/, "");
     try {
       return JSON.parse(unfenced);
     } catch {
@@ -72,6 +75,6 @@ function evaluateSafeExpression(expression: string, context: Record<string, unkn
 
   throw new Error(
     `Unsupported transform expression "${expression}". Only JSON.parse(path), JSON.stringify(path), ` +
-      `and plain paths are allowed — arbitrary code is not evaluated.`
+      `and plain paths are allowed — arbitrary code is not evaluated.`,
   );
 }
