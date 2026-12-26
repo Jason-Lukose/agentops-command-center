@@ -30,7 +30,7 @@ Rules G-09 to G-14 and G-16 to G-17 are added in the milestone that first needs 
 | K-26 | Failure exercise and root-cause analysis | 4 | To be defined | Pending |
 | G-01 | CLAUDE.md current at each milestone | all | manual check at milestone end | Pending |
 | G-02 | Runs from a clean clone with one documented command | 1 | `scripts/smoke.sh`; README quick start in a fresh clone (1.1) | **Passed** [2026-12-25](results/2026-12-25-milestone-1.md) |
-| G-03 | CI on every pull request | 1 | CI run on a pull request | Pending: replayed locally on Linux, not yet run on GitHub |
-| G-05 | No secrets in Git, scanner in CI | 1 | gitleaks job | History scanned locally, clean. CI run pending |
+| G-03 | CI on every pull request | 1 | CI run on a pull request | **Passed** 2026-12-25, [CI run](https://github.com/Jason-Lukose/agentops-command-center/actions/runs/51849723800) |
+| G-05 | No secrets in Git, scanner in CI | 1 | gitleaks job | **Passed** 2026-12-25, [CI run](https://github.com/Jason-Lukose/agentops-command-center/actions/runs/51849723800) |
 | G-07 | ADRs for major choices | all | docs/adr/ | Pending |
 | G-15 | LLM token limit, timeout, maximum steps | 1 | `limits.test.ts` | **Passed** [2026-12-25](results/2026-12-25-milestone-1.md) |

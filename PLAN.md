@@ -1,7 +1,7 @@
 # PLAN: AgentOps on Kubernetes
 
 Source: `PROJECT_REQUIREMENTS.md`, "Rules for every project" and Project 2.
-Status: **Milestone 1 approved by Jason on 2026-12-25, in progress.**
+Status: **Milestone 1 built, CI green, pull request open. Milestone 2 started on 2026-12-25 at Jason's request.** The design quizzes are deferred to the end, also at Jason's request.
 Researched 2026-12-25.
 
 ## Decisions made by Jason (2026-12-25)
@@ -25,7 +25,7 @@ Versions come from each project's GitHub releases, npm, or official docs on 2026
 |---|---|---|---|
 | Kubernetes | 1.38.0 | **1.36** | Newest version supported by both KEDA 2.21 (1.34-1.36) and Envoy Gateway 1.10 (1.34-1.37). Matches the installed `kubectl` 1.36.1 |
 | Local cluster | kind 0.33.0, k3d 5.9.0 | kind, node image v1.36.4 pinned by digest | Plain upstream Kubernetes, the same tool locally and in CI, and network policy support since 0.24 |
-| Helm | 4.3.3 | Helm 4 | Not installed yet |
+| Helm | 4.3.3 | Helm 4 | |
 | Gateway API | 1.7.1 | The CRD version Envoy Gateway ships (1.6.1) | The controller sets the supported version |
 | Envoy Gateway | 1.10.1 | 1.10.1 | |
 | KEDA | 2.21.2 | 2.21.2 | Milestone 4 |
@@ -93,9 +93,29 @@ ADRs written with the task they belong to: shutdown (1.8), readiness (1.9), depe
 3. Quiz Jason on: liveness versus readiness, why Redis does not gate web readiness, at-least-once steps, why shutdown stops at a step boundary, and why images are pinned by digest.
 4. Stop and wait for approval of Milestone 2.
 
+## Milestone 2: Install
+
+Covers K-06 to K-13 (K-14 is Milestone 4), K-20, and K-24. One task is one small commit, and the Milestone 1 checks keep passing.
+
+| # | Task | Proof |
+|---|---|---|
+| 2.1 | A third image, `migrate`, holding only the migration tool, the migrations, and the demo data script | `scripts/check-images.sh` covers it: non-root, read-only, no secrets. `scripts/smoke.sh` migrates with it |
+| 2.2 | Chart for web, worker, and the migration job: probes, requests, memory limits, disruption budgets, security contexts, existing Secrets only, and a values schema | `deploy/check-chart.sh`: lint passes, and each bad setting is rejected by name before anything is deployed |
+| 2.3 | Bundled PostgreSQL and Redis with persistent data and `noeviction`, or external ones. Network policies around the bundled ones | Part of `deploy/check-chart.sh` and `deploy/check-install.sh` |
+| 2.4 | HTTPS through Gateway API, HTTP redirect, and optional basic auth from an existing Secret | Part of `deploy/check-install.sh` |
+| 2.5 | Local cluster scripts, in a namespace that enforces the "restricted" Pod Security level | `deploy/kind-up.sh`, then `deploy/check-install.sh`: a workflow succeeds over HTTPS, data survives deleting the database pods, other pods cannot reach the databases, and an install with external databases also works |
+| 2.6 | CI lints the chart, installs it into a temporary cluster, and runs the same checks | The CI job on a pull request (needs a push, so Jason first) |
+| 2.7 | `docs/INSTALL.md` for a customer's platform engineer, ADRs, and results | A fresh cluster built by following it |
+
+### Assumptions to veto
+
+- ASSUMPTION: the platform team installs the gateway controller, and the chart only creates routes on it. Cluster-wide software does not belong in an app chart.
+- ASSUMPTION: migrations run as a Helm hook job: after the first install (the bundled database does not exist earlier) and before each upgrade. Milestone 3 tests this under load.
+- ASSUMPTION: one Secret, created by the operator, holds every credential. The chart only knows its name.
+- ASSUMPTION: no CPU limits. The requirement asks for memory limits only, and CPU limits slow a pod down even when the node is idle.
+
 ## Later milestones (detailed when reached)
 
-2. **Install:** Helm chart, values schema, gateway with HTTPS and optional auth, network policies, CI install test.
 3. **Operate:** migration job, F8 recovery, upgrade under load, rollback, backup and restore. MVP complete.
 4. **Prove:** dashboards, alerts, autoscaling, failure exercise, runbook, root-cause analysis.
 5. **Ship:** image scanning, SBOM, signing, published chart, recorded install.
@@ -103,5 +123,5 @@ ADRs written with the task they belong to: shutdown (1.8), readiness (1.9), depe
 ## Checkpoints that need Jason first
 
 - Pushing branches or opening pull requests (first needed in 1.3)
-- Installing tools on the laptop: kind and Helm (Milestone 2)
+- Installing tools on the laptop: kind and Helm (approved and installed 2026-12-25)
 - Publishing images or the chart (Milestone 5)
