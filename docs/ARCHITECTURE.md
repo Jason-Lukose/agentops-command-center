@@ -43,6 +43,7 @@
 
 ### Data flow for a run
 1. `POST /api/runs` — Zod-validated body `{ workflowId, input }`. Handler creates a `Run` (status `queued`) via Prisma, enqueues `{ runId }` to BullMQ, returns `202` with the run id.
+   If the job is ever missing, a worker queues the run again within about 30 seconds (`src/lib/recovery.ts`, ADR 0007).
 2. Worker picks up the job, sets `Run.status = running`, loads the workflow's ordered `WorkflowStep[]`.
 3. For each step in `position` order the runner calls the matching executor. Each execution writes a `StepExecution` row (input, output, status, latencyMs, retryCount, token/cost placeholders). `eval` steps also write `EvaluationResult` rows.
 4. `approval` step: runner sets `Run.status = awaiting_approval`, writes a `StepExecution` with status `awaiting_approval`, and **stops** (the job completes cleanly — no busy-waiting).
