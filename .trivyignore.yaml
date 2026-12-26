@@ -1,0 +1,179 @@
+# Recorded decisions for the bundled database images. The reasons and evidence are in
+# docs/VULNERABILITIES.md. check-vulnerabilities.sh applies this file to the
+# postgres and redis images only. An entry stops working on its expired_at date,
+# and a different package version no longer matches, so both need a new decision.
+vulnerabilities:
+  - id: CVE-2026-124747
+    purls:
+      - "pkg:apk/alpine/busybox-binsh@1.37.0-r20"
+      - "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
+      - "pkg:apk/alpine/busybox@1.37.0-r20"
+      - "pkg:apk/alpine/busybox@1.38.0-r9"
+      - "pkg:apk/alpine/ssl_client@1.37.0-r20"
+      - "pkg:apk/alpine/ssl_client@1.38.0-r9"
+    statement: "Not affected: needs wget resuming an FTP download. Nothing runs wget, and database pods may open no connections."
+    expired_at: 2027-02-26
+  - id: CVE-2026-140044
+    purls:
+      - "pkg:apk/alpine/busybox-binsh@1.37.0-r20"
+      - "pkg:apk/alpine/busybox@1.37.0-r20"
+      - "pkg:apk/alpine/ssl_client@1.37.0-r20"
+    statement: "Not affected: the flaw is in the busybox-extras-openrc web server service, which is not installed."
+    expired_at: 2027-02-26
+  - id: CVE-2026-38754
+    purls:
+      - "pkg:apk/alpine/busybox-binsh@1.37.0-r20"
+      - "pkg:apk/alpine/busybox@1.37.0-r20"
+      - "pkg:apk/alpine/ssl_client@1.37.0-r20"
+    statement: "Accepted: ash runs only fixed startup and probe commands, with no outside input. Worst case is a crash."
+    expired_at: 2027-02-26
+  - id: CVE-2025-61726
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2025-61729
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2025-68121
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-25679
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-27145
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-32280
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-32281
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-32283
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-33811
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-33814
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-33818
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-39820
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-39821
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-39822
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-39836
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-42499
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-42504
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-56853
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-56858
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-56859
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-56860
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-56862
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-78667
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-78669
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-97031
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-97044
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-97048
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-97049
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-97053
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
+  - id: CVE-2026-111943
+    purls:
+      - "pkg:golang/stdlib@v1.24.6"
+    statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
+    expired_at: 2027-03-26
