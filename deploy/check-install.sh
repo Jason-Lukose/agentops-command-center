@@ -3,6 +3,8 @@
 # pod settings, network policies, and data surviving a database restart.
 set -euo pipefail
 cd "$(dirname "$0")"
+# shellcheck source=test/ready.sh
+source test/ready.sh
 k() { kubectl --context kind-agentops -n agentops "$@"; }
 fail() { echo "FAIL: $*" >&2; k get pods >&2; exit 1; }
 site=https://agentops.localhost:8443
@@ -11,6 +13,7 @@ run_file=$(mktemp); trap 'rm -f "$run_file"; k delete pod probe-app probe-other 
 
 # Envoy can need a moment to load a new route.
 for _ in $(seq 60); do curl -sf "${auth[@]}" $site/api/health/ready >/dev/null && break; sleep 0.5; done
+web_ready k || fail "a web pod cannot reach a database"
 
 RUN_ID_FILE=$run_file ../app/scripts/drive-workflow.sh $site/api "${auth[@]}" || fail "workflow over HTTPS"
 echo "ok: a workflow succeeds over HTTPS (K-06, K-12)"
@@ -63,6 +66,7 @@ k rollout status statefulset/agentops-postgresql --timeout=90s >/dev/null
 k rollout status statefulset/agentops-redis --timeout=90s >/dev/null
 [ "$(redis get bull:runs:id)" = "$jobs_before" ] || fail "Redis lost its data"
 for _ in $(seq 60); do curl -sf "${auth[@]}" $site/api/health/ready | grep -q '"status":"ok"' && break; sleep 0.5; done
+web_ready k || fail "a web pod did not reconnect after the restart"
 curl -sf "${auth[@]}" "$site/api/runs/$(cat "$run_file")" | grep -q '"status":"succeeded"' || fail "PostgreSQL lost the run"
 ../app/scripts/drive-workflow.sh $site/api "${auth[@]}" >/dev/null || fail "workflow after the restart"
 echo "ok: both databases kept their data after their pods were deleted, and a new run works (K-11)"
