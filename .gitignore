@@ -21,3 +21,6 @@ deploy/.local/
 
 # Backups hold run data
 *.dump
+
+# Claude Code worktrees
+.claude/worktrees/
