@@ -11,7 +11,7 @@ const RULES: [pattern: RegExp, problem: string][] = [
   [/\bALTER\s+COLUMN\s+\S+\s+(SET\s+DATA\s+)?TYPE\b/i, "changes a column's type"],
   [/\bSET\s+NOT\s+NULL\b/i, "the old version may still write NULL"],
   [/\bDROP\s+DEFAULT\b/i, "the old version may rely on the default"],
-  [/\bALTER\s+TYPE\b.*\bADD\s+VALUE\b/is, "the old version cannot read a new enum value"],
+  [/\bALTER\s+TYPE\b[\s\S]*\bADD\s+VALUE\b/i, "the old version cannot read a new enum value"],
   [/^\s*(TRUNCATE|DELETE)\b/i, "deletes data"],
 ];
 
