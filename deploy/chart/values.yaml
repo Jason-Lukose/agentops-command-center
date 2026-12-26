@@ -1,0 +1,96 @@
+# Every setting is checked by values.schema.json before anything is deployed.
+# Install guide: docs/INSTALL.md
+
+# The Secret you create before installing. The chart only refers to it by name.
+# Keys, depending on the settings below:
+#   postgres-password   bundled PostgreSQL. Letters and digits only
+#   redis-password      bundled Redis. Letters and digits only
+#   database-url        external PostgreSQL, postgresql://user:pass@host:5432/db
+#   redis-url           external Redis, redis://... or rediss://...
+#   llm-api-key         provider.mode "live"
+existingSecret: ""
+
+images:
+  pullPolicy: IfNotPresent
+  # Names of existing registry credentials, for example [my-registry].
+  pullSecrets: []
+  # The tag defaults to the chart's appVersion. A digest wins over a tag.
+  web: { repository: agentops-web, tag: "", digest: "" }
+  worker: { repository: agentops-worker, tag: "", digest: "" }
+  migrate: { repository: agentops-migrate, tag: "", digest: "" }
+  # Pinned by digest: PostgreSQL 16.16 and Redis 8.2.13.
+  postgresql:
+    repository: postgres
+    tag: 16-alpine
+    digest: sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+  redis:
+    repository: redis
+    tag: 8.2-alpine
+    digest: sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3
+
+provider:
+  # "mock" needs no key and calls nothing. "live" calls baseUrl and can cost money.
+  mode: mock
+  baseUrl: ""
+  model: ""
+
+limits:
+  # Total time for one step, including retries. Also sets how long a worker may
+  # take to stop: this value plus 15 seconds.
+  stepTimeoutSeconds: 60
+  maxOutputTokens: 1024
+
+# Adds two sample workflows, only while the database has no workflows.
+demoData: false
+
+gateway:
+  # Needs a Gateway API controller in the cluster. See docs/INSTALL.md.
+  enabled: true
+  className: eg
+  hostname: ""
+  # An existing kubernetes.io/tls Secret.
+  tlsSecret: ""
+  basicAuth:
+    # Needs Envoy Gateway. The existing Secret has one key, .htpasswd, with
+    # {SHA} entries. The app has no login of its own.
+    enabled: false
+    existingSecret: ""
+
+web:
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { memory: 512Mi }
+
+worker:
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 384Mi }
+
+migrate:
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { memory: 512Mi }
+
+# Bundled databases are for demos: one pod each, no failover, no backups.
+# Set enabled to false to use your own, through the Secret above.
+postgresql:
+  enabled: true
+  storage: 5Gi
+  # Empty means the cluster's default storage class.
+  storageClass: ""
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+redis:
+  enabled: true
+  storage: 1Gi
+  storageClass: ""
+  # At this size Redis refuses new jobs and never drops existing ones. Keep it
+  # at or below half of the memory limit: saving to disk needs the rest.
+  maxMemoryMb: 192
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }

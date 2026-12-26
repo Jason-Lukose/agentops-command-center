@@ -1,0 +1,25 @@
+# kind has no cloud load balancer, so the gateway uses fixed node ports instead.
+# On a real cluster, a GatewayClass without parametersRef is enough.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata: { name: kind, namespace: envoy-gateway-system }
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: NodePort
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              ports:
+                - { port: 80, nodePort: 30080 }
+                - { port: 443, nodePort: 30443 }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata: { name: eg }
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef: { group: gateway.envoyproxy.io, kind: EnvoyProxy, name: kind, namespace: envoy-gateway-system }

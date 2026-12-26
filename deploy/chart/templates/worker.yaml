@@ -1,0 +1,54 @@
+{{- $c := dict "root" . "component" "worker" "uid" 1000 "gid" 1000 }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-worker
+  labels: {{- include "agentops.labels" $c | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels: {{- include "agentops.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "agentops.labels" $c | nindent 8 }}
+    spec:
+      {{- include "agentops.podSecurity" $c | nindent 6 }}
+      # Enough to finish the current step and hand the run back. See ADR 0002.
+      terminationGracePeriodSeconds: {{ add .Values.limits.stepTimeoutSeconds 15 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "agentops.selector" $c | nindent 14 }}
+      containers:
+        - name: worker
+          image: {{ include "agentops.image" $c }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "agentops.containerSecurity" $c | nindent 10 }}
+          env: {{- include "agentops.appEnv" . | nindent 12 }}
+          ports:
+            - { name: health, containerPort: 8081 }
+          startupProbe:
+            httpGet: { path: /health/live, port: health }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /health/live, port: health }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: { path: /health/ready, port: health }
+            periodSeconds: 5
+            timeoutSeconds: 4
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-worker
+  labels: {{- include "agentops.labels" $c | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "agentops.selector" $c | nindent 6 }}

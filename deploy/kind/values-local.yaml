@@ -1,0 +1,5 @@
+# Images built on this computer and copied into the cluster, never pulled.
+images:
+  web: { tag: local }
+  worker: { tag: local }
+  migrate: { tag: local }

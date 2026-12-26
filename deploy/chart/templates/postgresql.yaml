@@ -1,0 +1,72 @@
+{{- if .Values.postgresql.enabled }}
+{{- $c := dict "root" . "component" "postgresql" "uid" 70 "gid" 70 }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-postgresql
+  labels: {{- include "agentops.labels" $c | nindent 4 }}
+spec:
+  serviceName: {{ .Release.Name }}-postgresql
+  replicas: 1
+  selector:
+    matchLabels: {{- include "agentops.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "agentops.labels" $c | nindent 8 }}
+    spec:
+      {{- include "agentops.podSecurity" $c | nindent 6 }}
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgresql
+          image: {{ include "agentops.image" $c }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "agentops.containerSecurity" $c | nindent 10 }}
+          env:
+            {{- include "agentops.secretEnv" (dict "root" . "name" "POSTGRES_PASSWORD" "key" "postgres-password") | nindent 12 }}
+            - { name: POSTGRES_USER, value: agentops }
+            - { name: POSTGRES_DB, value: agentops }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports:
+            - { name: postgresql, containerPort: 5432 }
+          # -h matters: during first setup, PostgreSQL answers only on its local
+          # socket, and it is not ready yet.
+          startupProbe: &probe
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, agentops] }
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            <<: *probe
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            <<: *probe
+            periodSeconds: 10
+            failureThreshold: 6
+          resources: {{- toYaml .Values.postgresql.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: run, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.postgresql.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ .Values.postgresql.storage }} } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-postgresql
+  labels: {{- include "agentops.labels" $c | nindent 4 }}
+spec:
+  selector: {{- include "agentops.selector" $c | nindent 4 }}
+  ports:
+    - { name: postgresql, port: 5432, targetPort: postgresql }
+{{- end }}

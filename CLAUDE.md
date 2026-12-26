@@ -4,9 +4,10 @@
 For platform engineers who must run AI workflow software inside their own environment. It makes the existing AgentOps Command Center installable, upgradeable, and recoverable on any Kubernetes cluster.
 
 ## Current status
-Milestone: 1 (Audit and harden), built and passing locally, waiting for Jason's review
-Done: tasks 1.1 to 1.12 in `PLAN.md`
-Next: first CI run on a pull request, then Milestone 2 (Helm chart) after approval
+Milestone: 2 (Install), built and passing locally, waiting for Jason's review
+Done: Milestone 1 (CI green on its pull request) and tasks 2.1 to 2.7 in `PLAN.md`, except the first CI run of the install test
+Next: push Milestone 2 with Jason's OK, then Milestone 3 (Operate) after approval
+Deferred by Jason: the design quizzes for each milestone, until the end
 Known issues: a run can be saved but never queued if the web process dies between the two writes (F8 in `docs/AUDIT.md`, planned for Milestone 3)
 
 ## Commands
@@ -15,8 +16,10 @@ Run from `app/`.
 - Run everything in containers: `docker compose --profile app up --build`
 - Setup for development: `cp .env.example .env && docker compose up -d --wait && npm install && npm run db:generate && npx prisma migrate dev && npm run db:seed`
 - Run for development: `npm run dev` and, in a second terminal, `npm run worker`
-- Test: `npm test`, `npm run test:integration` (needs Docker), `./scripts/smoke.sh` (needs port 3000)
+- Test: `npm test`, `npm run test:integration` (needs Docker), `./scripts/smoke.sh` (port 3000, or set `PORT`)
 - Images: `./scripts/check-images.sh`, then `./scripts/check-web-shutdown.sh`
+- Local Kubernetes, from the repo root: `deploy/kind-up.sh`, then `deploy/check-install.sh` and `deploy/check-external.sh`. Remove with `kind delete cluster --name agentops`
+- Chart only, no cluster: `deploy/check-chart.sh`
 - End to end, with the app running: `npm run test:e2e`
 - Lint: `npm run lint && npm run typecheck && npm run format:check`
 - Benchmark: none yet
@@ -32,8 +35,8 @@ Run from `app/`.
 - **Health:** web in `app/src/app/api/health`, worker in `app/src/worker/healthServer.ts` (port 8081).
 - **Logs:** `app/src/lib/logger.ts`. Its field list is closed on purpose, so do not add a field for prompts or run data.
 - **Limits:** `app/src/lib/limits.ts`.
-- **Images:** `app/Dockerfile`, targets `web` and `worker`. **CI:** `.github/workflows/ci.yml`.
-- **Helm chart:** not built yet.
+- **Images:** `app/Dockerfile`, targets `web`, `worker`, and `migrate`. **CI:** `.github/workflows/ci.yml`.
+- **Helm chart:** `deploy/chart`, with every setting checked by `values.schema.json`. Migrations are the hook job in `templates/migrate.yaml`. Install guide: `docs/INSTALL.md`.
 
 ## Rules that must never break
 - The original 135 tests stay green. (Starting point)
@@ -65,6 +68,8 @@ Run from `app/`.
 - [0002 Worker shutdown](docs/adr/0002-worker-shutdown.md)
 - [0003 Readiness](docs/adr/0003-readiness.md)
 - [0004 Container images](docs/adr/0004-container-images.md)
+- [0005 Migration job](docs/adr/0005-migration-job.md)
+- [0006 Chart boundaries](docs/adr/0006-chart-boundaries.md)
 - Agreed on 2026-12-25: see "Decisions made by Jason" in `PLAN.md`
 - Original app decisions: `docs/DECISIONS.md`
 

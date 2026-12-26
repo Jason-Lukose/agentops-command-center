@@ -1,0 +1,11 @@
+# A complete demo: bundled databases, sample workflows, HTTPS, and a password.
+# deploy/kind-up.sh creates the Secrets named here. For another cluster, create
+# them as shown in docs/INSTALL.md and change the hostname.
+existingSecret: agentops-secrets
+demoData: true
+gateway:
+  hostname: agentops.localhost
+  tlsSecret: agentops-tls
+  basicAuth:
+    enabled: true
+    existingSecret: agentops-users

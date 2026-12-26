@@ -1,0 +1,11 @@
+# Production-style: your own PostgreSQL and Redis. The Secret needs the keys
+# database-url and redis-url. Redis must use maxmemory-policy noeviction.
+existingSecret: agentops-secrets
+postgresql: { enabled: false }
+redis: { enabled: false }
+gateway:
+  hostname: agentops.example.com
+  tlsSecret: agentops-tls
+  basicAuth:
+    enabled: true
+    existingSecret: agentops-users

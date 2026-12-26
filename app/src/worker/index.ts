@@ -47,7 +47,14 @@ const worker = new Worker<RunJobData>(
       throw new WaitingError();
     }
   },
-  { connection: getRedisConnection(), concurrency: 1 },
+  {
+    connection: getRedisConnection(),
+    concurrency: 1,
+    // How often to look for runs whose worker died. BullMQ randomly skips a
+    // check when its timer beats a Redis key that expires at the same moment,
+    // so at the default 30s one skip adds 30s to the recovery. See ADR 0002.
+    stalledInterval: 10_000,
+  },
 );
 
 worker.on("completed", (job) => {

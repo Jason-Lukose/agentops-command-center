@@ -1,4 +1,4 @@
-# Two images from one build: --target web and --target worker.
+# Three images from one build: --target web, worker, or migrate.
 # Pinned by digest, because a tag can be moved to different content.
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
 WORKDIR /app
@@ -10,7 +10,12 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 # prisma generate reads this but never connects. It is not in the final images.
 RUN DATABASE_URL=postgresql://build:build@localhost/build npm run db:generate
-RUN BUILD_STANDALONE=1 npm run build && npm run build:worker
+RUN BUILD_STANDALONE=1 npm run build && npm run build:worker && npm run build:seed
+
+# Only the migration tool, at the versions in package-lock.json.
+FROM build AS migrate-deps
+RUN node -e "const p=require('./package.json'),keep=['prisma','@prisma/config','dotenv'];const all={...p.dependencies,...p.devDependencies};p.dependencies=Object.fromEntries(keep.filter(k=>all[k]).map(k=>[k,all[k]]));delete p.devDependencies;require('fs').writeFileSync('package.json',JSON.stringify(p))" \
+  && npm prune --no-audit --no-fund
 
 FROM base AS runtime
 ENV NODE_ENV=production
@@ -32,3 +37,13 @@ FROM runtime AS worker
 COPY --from=build /app/dist/worker.js ./worker.js
 EXPOSE 8081
 CMD ["node", "worker.js"]
+
+# Runs once per install or upgrade, never in the web or worker pods (K-15).
+FROM runtime AS migrate
+COPY --from=migrate-deps /app/node_modules ./node_modules
+COPY --from=build /app/dist/seed.js ./seed.js
+COPY prisma.config.ts ./
+COPY prisma/schema.prisma ./prisma/
+COPY prisma/migrations ./prisma/migrations
+# Demo data is only ever added to an empty database.
+CMD ["sh", "-c", "node node_modules/prisma/build/index.js migrate deploy && if [ -n \"$SEED_DEMO_DATA\" ]; then SEED_ONLY_IF_EMPTY=1 node seed.js; fi"]

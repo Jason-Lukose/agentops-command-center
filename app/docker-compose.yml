@@ -37,11 +37,11 @@ services:
   # Without the profile, only the databases start, for local development.
   setup:
     profiles: [app]
-    build: { context: ., target: build }
-    command: sh -c "npx prisma migrate deploy && npm run db:seed"
+    build: { context: ., target: migrate }
+    read_only: true
     environment:
       <<: *app-env
-      SEED_ONLY_IF_EMPTY: "1"
+      SEED_DEMO_DATA: "1"
     depends_on:
       postgres: { condition: service_healthy }
 

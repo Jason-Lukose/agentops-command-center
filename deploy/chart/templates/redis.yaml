@@ -1,0 +1,90 @@
+{{- if .Values.redis.enabled }}
+{{- $c := dict "root" . "component" "redis" "uid" 999 "gid" 1000 }}
+{{- $conf := printf "dir /data\nappendonly yes\nappendfsync everysec\nmaxmemory %dmb\nmaxmemory-policy noeviction\n" (int .Values.redis.maxMemoryMb) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-redis
+  labels: {{- include "agentops.labels" $c | nindent 4 }}
+data:
+  # noeviction: BullMQ loses jobs if Redis may drop keys (K-11).
+  redis.conf: | {{- $conf | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-redis
+  labels: {{- include "agentops.labels" $c | nindent 4 }}
+spec:
+  serviceName: {{ .Release.Name }}-redis
+  replicas: 1
+  selector:
+    matchLabels: {{- include "agentops.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "agentops.labels" $c | nindent 8 }}
+      annotations:
+        checksum/config: {{ sha256sum $conf }}
+    spec:
+      {{- include "agentops.podSecurity" $c | nindent 6 }}
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: redis
+          image: {{ include "agentops.image" $c }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "agentops.containerSecurity" $c | nindent 10 }}
+          # The password goes into a private file in memory, because command
+          # arguments show up in process lists.
+          command:
+            - sh
+            - -ec
+            - |
+              umask 077
+              { cat /config/redis.conf; echo "requirepass $REDISCLI_AUTH"; } > /run/redis/redis.conf
+              exec redis-server /run/redis/redis.conf
+          env:
+            # redis-cli reads this name too, so the probe needs no argument.
+            {{- include "agentops.secretEnv" (dict "root" . "name" "REDISCLI_AUTH" "key" "redis-password") | nindent 12 }}
+          ports:
+            - { name: redis, containerPort: 6379 }
+          # redis-cli exits 0 even for errors such as LOADING, so check the answer.
+          startupProbe: &probe
+            exec: { command: [sh, -c, "redis-cli ping | grep -q PONG"] }
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            <<: *probe
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            <<: *probe
+            periodSeconds: 10
+            failureThreshold: 6
+          resources: {{- toYaml .Values.redis.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: config, mountPath: /config }
+            - { name: run, mountPath: /run/redis }
+      volumes:
+        - { name: config, configMap: { name: {{ .Release.Name }}-redis } }
+        - { name: run, emptyDir: { medium: Memory, sizeLimit: 1Mi } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.redis.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ .Values.redis.storage }} } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-redis
+  labels: {{- include "agentops.labels" $c | nindent 4 }}
+spec:
+  selector: {{- include "agentops.selector" $c | nindent 4 }}
+  ports:
+    - { name: redis, port: 6379, targetPort: redis }
+{{- end }}
