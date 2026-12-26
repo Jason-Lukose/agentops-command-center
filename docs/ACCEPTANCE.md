@@ -24,7 +24,7 @@ Rules G-09 to G-14 and G-16 to G-17 are added in the milestone that first needs 
 | K-17 | Upgrade during active runs without losing one | 3 | To be defined | Pending |
 | K-18 | Roll back a broken release | 3 | To be defined | Pending |
 | K-19 | Backup restored into a fresh cluster | 3 | To be defined | Pending |
-| K-20 | CI lints, installs, and smoke-tests the chart | 2 | CI job `install test` | Pending: scripts pass locally, not yet run on GitHub |
+| K-20 | CI lints, installs, and smoke-tests the chart | 2 | CI job `install test` | **Passed** 2026-12-25, [CI run](https://github.com/Jason-Lukose/agentops-command-center/actions/runs/51888687796) |
 | K-21 | Image scanning with a decision per finding | 5 | To be defined | Pending |
 | K-24 | INSTALL.md | 2 | Manual: every command in the guide run on an empty cluster | **Passed** [2026-12-25](results/2026-12-25-milestone-2.md) |
 | K-25 | RUNBOOK.md | 4 | To be defined | Pending |
