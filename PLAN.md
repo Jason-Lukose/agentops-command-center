@@ -121,7 +121,7 @@ Covers K-15 to K-19 and audit finding F8. The Milestone 1 and 2 checks keep pass
 | # | Task | Proof |
 |---|---|---|
 | 3.1 | Recover runs that PostgreSQL says are unfinished but Redis has no job for (F8). Workers look for them regularly, and give up on a run with a clear error after 3 recoveries | `npm test -- recovery` and `npm run test:integration -- recovery`: a saved but never queued run finishes, a run with a live job is not queued twice, and a run that keeps crashing ends as failed |
-| 3.2 | Refuse migrations the previous version cannot run with, such as dropping or renaming a column | `app/scripts/check-migrations.mjs`, in CI, with a test of each refused kind |
+| 3.2 | Refuse migrations the previous version cannot run with, such as dropping or renaming a column | `npm test -- migrations`, so also in CI: every migration passes, and each refused kind has a test |
 | 3.3 | Upgrade under load, with a new migration, while a client starts and approves runs and polls health through the gateway | `deploy/check-upgrade.sh`: every accepted run finishes, no failed health check, one migration job. Three times (G-10) |
 | 3.4 | Roll back a broken release, and survive a failed migration | `deploy/check-rollback.sh`: the site keeps answering, rollback finishes, a workflow succeeds. Three times |
 | 3.5 | Back up PostgreSQL and restore it into a new cluster | `deploy/check-restore.sh`: identical data, a paused run can be approved, and a run that was queued at backup time finishes. Three times |
