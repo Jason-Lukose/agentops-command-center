@@ -22,3 +22,8 @@ Shutdown takes at most one step limit (60 seconds by default). If a step ignores
 Steps are **at-least-once**, not exactly-once. After a hard kill or a crash, the interrupted step runs again (`integration/workerKill.itest.ts`), about 30 to 60 seconds later, once BullMQ sees the job has stalled. A future tool step with real side effects would need an idempotency key.
 
 A step interrupted between retries starts again with a full set of retries.
+
+## Update, 2026-12-25: finding dead workers faster
+The hard-kill test failed once. BullMQ looks for dead workers every 30 seconds and guards each check with a Redis key that also lasts 30 seconds. When the timer fires up to 1 ms early, the check is skipped. A simulation of that timer and key hit this in 28% of 3,000 rounds. Recovery then took about 93 seconds instead of 63.
+
+The worker now checks every 10 seconds, so a skipped check costs 10 seconds. The cost is a few more small Redis calls.
