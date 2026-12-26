@@ -16,7 +16,8 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "build:worker": "esbuild src/worker/index.ts --bundle --platform=node --target=node24 --outfile=dist/worker.js"
+    "build:worker": "esbuild src/worker/index.ts --bundle --platform=node --target=node24 --outfile=dist/worker.js",
+    "build:seed": "esbuild prisma/seed.ts --bundle --platform=node --target=node24 --outfile=dist/seed.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
