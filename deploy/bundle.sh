@@ -85,7 +85,11 @@ echo "$GATEWAY_CHART_SHA256  $dir/charts/gateway-helm-$GATEWAY_VERSION.tgz" | sh
 echo "ok: both charts"
 
 cp deploy/offline/install.sh deploy/offline/README.md "$dir/"
-cp deploy/values-demo.yaml docs/INSTALL.md docs/VULNERABILITIES.md "$dir/"
+cp deploy/values-demo.yaml "$dir/"
+# The same folders as in the repository, so that links and commands still work.
+mkdir "$dir/docs" "$dir/deploy"
+cp docs/INSTALL.md docs/OPERATIONS.md docs/RUNBOOK.md docs/VULNERABILITIES.md "$dir/docs/"
+cp deploy/backup.sh deploy/restore.sh "$dir/deploy/"
 git rev-parse HEAD >"$dir/COMMIT" 2>/dev/null || true
 (cd "$dir" && find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort |
   while read -r file; do shasum -a 256 "$file"; done >SHA256SUMS)

@@ -190,4 +190,7 @@ running=$(k get pods -A -o json | jq -r '.items[]
 echo "$running" | sed 's/^/  /'
 ! grep -v "^$pull/.*@sha256:" <<<"$running" || fail "a pod uses an image from somewhere else"
 node_net && fail "the block is gone" || true
+for file in docs/INSTALL.md docs/OPERATIONS.md docs/RUNBOOK.md deploy/backup.sh deploy/restore.sh; do
+  [ -s "$(find "$tmp/unpacked" -path "*/$file")" ] || fail "the bundle has no $file"
+done
 echo "ok: the bundle installed and ran a workflow with no internet access (K-23)"
