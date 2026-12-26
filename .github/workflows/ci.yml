@@ -84,7 +84,7 @@ jobs:
   install:
     name: install test
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: deploy
@@ -107,6 +107,10 @@ jobs:
       - run: ./kind-up.sh
       - run: ./check-install.sh
       - run: ./check-external.sh
+      - run: ./check-upgrade.sh
+        env: { IMAGES: local } # Built from this commit a few steps ago.
+      - run: ./check-rollback.sh
+      - run: ./check-restore.sh
       - name: Show the cluster state
         if: failure()
         run: |
