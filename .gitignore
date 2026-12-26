@@ -21,3 +21,7 @@ deploy/.local/
 
 # Backups hold run data
 *.dump
+
+# Offline bundles (deploy/bundle.sh) and signing keys
+agentops-offline-*.tar.gz*
+cosign.key
