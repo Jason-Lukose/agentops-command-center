@@ -16,7 +16,7 @@ Run from `app/`.
 - Run everything in containers: `docker compose --profile app up --build`
 - Setup for development: `cp .env.example .env && docker compose up -d --wait && npm install && npm run db:generate && npx prisma migrate dev && npm run db:seed`
 - Run for development: `npm run dev` and, in a second terminal, `npm run worker`
-- Test: `npm test`, `npm run test:integration` (needs Docker), `./scripts/smoke.sh` (needs port 3000)
+- Test: `npm test`, `npm run test:integration` (needs Docker), `./scripts/smoke.sh` (port 3000, or set `PORT`)
 - Images: `./scripts/check-images.sh`, then `./scripts/check-web-shutdown.sh`
 - Local Kubernetes, from the repo root: `deploy/kind-up.sh`, then `deploy/check-install.sh` and `deploy/check-external.sh`. Remove with `kind delete cluster --name agentops`
 - Chart only, no cluster: `deploy/check-chart.sh`
