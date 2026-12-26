@@ -64,10 +64,26 @@ refuse_if_used() {
     fail "the database already has $runs runs, so nothing was changed. To lose them, add --replace-existing-runs"
 }
 
+# With autoscaling on, KEDA would start the workers again, so it is paused first.
+paused=
+pause_autoscaling() {
+  local state
+  state=$(k get scaledobject.keda.sh "$release-worker" -o json 2>/dev/null |
+    jq -r '.metadata.annotations["autoscaling.keda.sh/paused"] // "no"') || return 0 # No KEDA here.
+  [ "$state" = no ] || return 0
+  k annotate scaledobject.keda.sh "$release-worker" autoscaling.keda.sh/paused=true >/dev/null
+  paused=1
+  k wait --for=delete "hpa/keda-hpa-$release-worker" --timeout=60s >/dev/null
+}
+resume_autoscaling() {
+  [ -z "$paused" ] || k annotate scaledobject.keda.sh "$release-worker" autoscaling.keda.sh/paused- >/dev/null
+  paused=
+}
 stopped=
 start_app() {
   set_replicas "$release-web" "$web"
   set_replicas "$release-worker" "$worker"
+  resume_autoscaling
 }
 cleanup() {
   status=$?
@@ -115,6 +131,7 @@ echo "ok: the backup file is complete"
 
 echo "stopping web ($web) and worker ($worker) in $namespace ($context)"
 stopped=1
+pause_autoscaling
 set_replicas "$release-web" 0
 set_replicas "$release-worker" 0
 pods="app.kubernetes.io/instance=$release,app.kubernetes.io/component in (web,worker)"

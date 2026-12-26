@@ -16,6 +16,16 @@ h() { helm --kubeconfig "$config" -n agentops "$@"; }
 restore() { KUBECONFIG=$config ./restore.sh --context kind-agentops-restore "$@"; }
 
 forward=; installing=; created=; source_workers=
+# With autoscaling on (monitoring-up.sh), KEDA would undo the scale to zero.
+source_autoscaling() { # pause or resume
+  source_k get scaledobject.keda.sh agentops-worker >/dev/null 2>&1 || return 0
+  if [ "$1" = pause ]; then
+    source_k annotate scaledobject.keda.sh agentops-worker autoscaling.keda.sh/paused=true >/dev/null
+    source_k wait --for=delete hpa/keda-hpa-agentops-worker --timeout=60s >/dev/null
+  else
+    source_k annotate scaledobject.keda.sh agentops-worker autoscaling.keda.sh/paused- >/dev/null
+  fi
+}
 # Same method as restore.sh, so the source release is left as Helm expects it.
 source_replicas() {
   local at
@@ -30,7 +40,7 @@ cleanup() {
   [ -z "$forward" ] || { kill "$forward"; wait "$forward"; } 2>/dev/null
   # Let the install finish first, or it could outlive the cluster's removal.
   [ -z "$installing" ] || wait "$installing"
-  [ -z "$source_workers" ] || source_replicas "$source_workers"
+  [ -z "$source_workers" ] || { source_replicas "$source_workers"; source_autoscaling resume; }
   if [ -n "$created" ]; then
     [ "$status" = 0 ] || { k get pods; k logs deployment/agentops-worker --tail=30; }
     kind delete cluster --name agentops-restore --kubeconfig "$config" --quiet
@@ -100,6 +110,7 @@ wait_status $site/api api "$paused" awaiting_approval
 
 replicas=$(source_k get deployment agentops-worker -o jsonpath='{.spec.replicas}')
 source_workers=$replicas
+source_autoscaling pause
 source_replicas 0
 source_k wait --for=delete pod -l app.kubernetes.io/instance=agentops,app.kubernetes.io/component=worker --timeout=180s >/dev/null
 queued=$(start_run $site/api api)
@@ -122,6 +133,7 @@ before=$(fingerprint source_k)
 [ "$(ls -l "$tmp/backup.dump" | cut -c1-10)" = -rw------- ] || fail "the backup is readable by others"
 ! ./backup.sh --context kind-agentops "$tmp/backup.dump" >/dev/null 2>&1 || fail "an existing backup was overwritten"
 source_replicas "$source_workers"
+source_autoscaling resume
 source_workers=
 echo "ok: backup is private and is not overwritten"
 
