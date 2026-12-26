@@ -1,0 +1,43 @@
+{{- $c := dict "root" . "component" "migrate" "uid" 1000 "gid" 1000 }}
+# One job, not every pod (K-15). It runs after the first install, because the
+# bundled database does not exist before that, and before each upgrade, so new
+# code never meets an old schema. See ADR 0005.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels: {{- include "agentops.labels" $c | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,pre-upgrade
+    # The finished job stays until the next one, so its logs can be read.
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 5
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels: {{- include "agentops.labels" $c | nindent 8 }}
+    spec:
+      {{- include "agentops.podSecurity" $c | nindent 6 }}
+      restartPolicy: Never
+      {{- if .Values.postgresql.enabled }}
+      {{- $pg := dict "root" . "component" "postgresql" }}
+      initContainers:
+        - name: wait-for-postgresql
+          image: {{ include "agentops.image" $pg }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "agentops.containerSecurity" $c | nindent 10 }}
+          command: [sh, -c, "until pg_isready -h {{ .Release.Name }}-postgresql -U agentops; do sleep 1; done"]
+          resources: {{- toYaml .Values.migrate.resources | nindent 12 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "agentops.image" $c }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "agentops.containerSecurity" $c | nindent 10 }}
+          env:
+            {{- include "agentops.databaseEnv" . | nindent 12 }}
+            {{- if .Values.demoData }}
+            - { name: SEED_DEMO_DATA, value: "1" }
+            {{- end }}
+          resources: {{- toYaml .Values.migrate.resources | nindent 12 }}

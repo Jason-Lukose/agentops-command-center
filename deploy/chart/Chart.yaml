@@ -1,0 +1,7 @@
+apiVersion: v2
+name: agentops
+description: AgentOps Command Center, self-hosted
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.34.0-0"
