@@ -2,16 +2,22 @@
 
 Upgrade, roll back, back up, and restore an install made with [INSTALL.md](INSTALL.md). The examples use the release and namespace `agentops`. Run them from the repository root.
 
+`CHART` is the chart you install from: `deploy/chart`, or the downloaded file of a published release. **Do not mix them:** a published chart names its own images, and `deploy/chart` does not.
+
+```bash
+CHART=deploy/chart
+```
+
 You also need `jq`, for the failed-migration steps.
 
 ## Upgrade
 
 1. **Back up first** (see below). A rollback does not undo database changes.
-2. Build and push the new images, as in INSTALL.md step 1.
+2. Build and push the new images, as in INSTALL.md step 1. For a published release, download the new chart instead ([VERIFY.md](VERIFY.md)) and set `CHART` to it.
 3. Upgrade with your full values file:
 
 ```bash
-helm upgrade agentops deploy/chart -n agentops -f my-values.yaml --wait --timeout 15m
+helm upgrade agentops "$CHART" -n agentops -f my-values.yaml --wait --timeout 15m
 ```
 
 What happens:
@@ -35,6 +41,8 @@ helm rollback agentops REVISION -n agentops --wait
 ```
 
 Name the revision. After two failed upgrades, "the previous one" is itself a failed release.
+
+**If the upgrade you are undoing turned autoscaling on,** add `--force-conflicts`. Without it, Helm stops with a conflict on `.spec.replicas` once workers have been added. If that already happened, run it again with the flag, then remove the leftover autoscaler: `kubectl -n agentops delete scaledobject agentops-worker`.
 
 **The database stays on the newer schema.** That is safe for going back **one** version, because migrations must work with the previous version. To go back further, restore a backup taken with that version.
 
@@ -60,7 +68,7 @@ kubectl -n agentops delete job agentops-migrate --cascade=foreground
 
 ```bash
 MIGRATION=20260101000000_example
-helm template agentops deploy/chart -n agentops -f my-values.yaml --show-only templates/migrate.yaml \
+helm template agentops "$CHART" -n agentops -f my-values.yaml --show-only templates/migrate.yaml \
   | kubectl create --dry-run=client -f - -o json \
   | jq --arg name "$MIGRATION" '.metadata = {name: "agentops-operator"} | .spec.backoffLimit = 0
       | .spec.template.spec.containers[0].command =
