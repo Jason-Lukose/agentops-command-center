@@ -1,6 +1,6 @@
-# Recorded decisions for the bundled database images. The reasons and evidence are in
-# docs/VULNERABILITIES.md. check-vulnerabilities.sh applies this file to the
-# postgres and redis images only. An entry stops working on its expired_at date,
+# Recorded decisions for images we ship but do not build. The reasons and evidence are in
+# docs/VULNERABILITIES.md. check-vulnerabilities.sh applies this file to other
+# people's images only (PostgreSQL, Redis, Envoy), never to the ones we build. An entry stops working on its expired_at date,
 # and a different package version no longer matches, so both need a new decision.
 vulnerabilities:
   - id: CVE-2026-124747
@@ -177,3 +177,14 @@ vulnerabilities:
       - "pkg:golang/stdlib@v1.24.6"
     statement: "Not affected: gosu 1.20 calls none of the vulnerable functions (govulncheck), and the chart never runs it."
     expired_at: 2027-03-26
+  - id: CVE-2026-146838
+    purls:
+      - "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4"
+      - "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6"
+    statement: "Not affected: needs a CP1255 (yi_US) locale, and the Envoy images install no locale."
+    expired_at: 2027-02-26
+  - id: CVE-2026-136270
+    purls:
+      - "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4"
+    statement: "Not affected: needs a setuid program, and the image has none."
+    expired_at: 2027-02-26

@@ -1,6 +1,6 @@
 # Vulnerability decisions
 
-`app/scripts/check-vulnerabilities.sh` scans the three images we build and the two database images the chart pins. It fails on any HIGH or CRITICAL finding that has no decision here and in `.trivyignore.yaml`. CI runs it on every pull request and once a week.
+`app/scripts/check-vulnerabilities.sh` scans the three images we build, the two database images the chart pins, and the two Envoy images the offline bundle ships. It fails on any HIGH or CRITICAL finding that has no decision here and in `.trivyignore.yaml`. CI runs it on every pull request and once a week.
 
 Last reviewed: 2026-12-26, Trivy 0.77.0 with that day's database. A new scan can find new things.
 
@@ -85,11 +85,20 @@ govulncheck -mode=binary ./gosu
 | CVE-2026-97053 | HIGH | GO-2026-7049 |
 | CVE-2026-111943 | HIGH | GO-2026-6809 |
 
+## Gateway images (offline bundle)
+
+The chart does not install the gateway controller, but the offline bundle ships it. Envoy Gateway 1.10.1 (`gateway`) and the proxy it starts (`envoy`), both pinned in `deploy/bundle.sh`. Both are Envoy's images, so we cannot rebuild them; the fix is a newer Envoy Gateway release.
+
+| Finding | Image | Package | Decision | Evidence | Date | Ends |
+|---|---|---|---|---|---|---|
+| CVE-2026-146838 (HIGH) | gateway, envoy | libc6 | Not affected | The overflow needs the CP1255 character set, which only the `yi_US` locale uses. Neither image has any locale data (`usr/lib/locale` is absent from `docker export`), though the conversion module is present | 2026-12-26 | 2027-02-26 |
+| CVE-2026-136270 (HIGH) | envoy | libc6 | Not affected | Exploiting it means running a setuid program with a chosen environment. `docker export` shows no setuid, setgid, or capability-carrying file, and the image has no shell. Debian has a fixed package that Envoy has not picked up yet | 2026-12-26 | 2027-02-26 |
+
 ## What the scan does not see
 
 - **Code bundled into one file.** The worker is bundled by esbuild, so Trivy cannot list its libraries. `npm audit` in CI covers them.
 - **The Node.js program itself.** It is not installed as a package, so Trivy does not report it. It is updated by moving the base image digest.
-- **The gateway controller** and anything else you install beside the chart, including the images in the offline bundle that we do not build.
+- **Anything else you install beside the chart,** including a gateway controller other than the pinned one.
 - **MEDIUM and LOW findings.**
 
 ## The scanner itself

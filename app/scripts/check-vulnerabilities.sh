@@ -3,6 +3,7 @@
 #
 #   check-vulnerabilities.sh            build and scan web, worker, and migrate,
 #                                       and scan the database images the chart pins
+#                                       and the gateway images the bundle ships
 #   check-vulnerabilities.sh IMAGE...   scan only these images, from their registry
 #
 # Settings: TAG (tag for the images built here, default "scan"), PLATFORM (for
@@ -15,9 +16,9 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 # (CVE-2026-33634). docs/VULNERABILITIES.md says how this digest was verified.
 TRIVY=aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 
-# Database decisions apply to database images only, so they can never hide the
-# same finding in an image we build. An app decision would go in the second file.
-db_ignore=${IGNORE_FILE:-$root/.trivyignore.yaml}
+# Decisions about other people's images apply to those only, so they can never
+# hide the same finding in an image we build. An app decision goes in the second file.
+their_ignore=${IGNORE_FILE:-$root/.trivyignore.yaml}
 app_ignore=${IGNORE_FILE:-$root/.trivyignore.app.yaml}
 TAG=${TAG:-scan}
 case $(uname -m) in arm64 | aarch64) arch=arm64 ;; *) arch=amd64 ;; esac
@@ -70,7 +71,7 @@ if [ $# -gt 0 ]; then
   i=0
   for ref in "$@"; do
     i=$((i + 1))
-    case $ref in postgres* | redis*) ignore=$db_ignore ;; *) ignore=$app_ignore ;; esac
+    case $ref in postgres* | redis* | *envoyproxy/*) ignore=$their_ignore ;; *) ignore=$app_ignore ;; esac
     echo "$ref"
     scan "image-$i" "$ignore" --image-src remote --platform "$PLATFORM" "$ref"
   done
@@ -90,7 +91,14 @@ else
       inside && $1 == "digest:" { digest = $2 }
       END { if (repo != "" && digest ~ /^sha256:/) print repo "@" digest }' "$root/deploy/chart/values.yaml")
     [ -n "$ref" ] || fail "no pinned $db image in deploy/chart/values.yaml"
-    scan "$db" "$db_ignore" --image-src remote --platform "$PLATFORM" "$ref"
+    scan "$db" "$their_ignore" --image-src remote --platform "$PLATFORM" "$ref"
+  done
+  # The gateway images in the offline bundle, at the digests bundle.sh ships.
+  for variable in GATEWAY_IMAGE PROXY_IMAGE; do
+    ref=$(sed -n "s/^$variable=\(.*@sha256:[a-f0-9]*\)$/\1/p" "$root/deploy/bundle.sh")
+    [ -n "$ref" ] || fail "no pinned $variable in deploy/bundle.sh"
+    scan "$(tr '[:upper:]_' '[:lower:]-' <<<"$variable")" "$their_ignore" \
+      --image-src remote --platform "$PLATFORM" "$ref"
   done
 fi
 
