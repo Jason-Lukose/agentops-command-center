@@ -32,6 +32,8 @@ kubectl -n monitoring port-forward svc/monitoring-prometheus 9090:9090
 - PostgreSQL holds every run. Redis holds only the queue. Workers queue unfinished runs again within about a minute if their jobs are lost.
 - A run in `awaiting_approval` is not stuck. It waits for a person.
 - A `failed` run is never retried. Start it again.
+- Alerts are not instant. Most take 1.5 to 4 minutes, `AgentOpsPodsNotStarting` about 6.
+- After a failed upgrade, `--reset-then-reuse-values` (used below) takes its settings from the last revision that **succeeded**, not the failed one. Check `helm history` first.
 - Do not delete volume claims. That erases data for good.
 
 Define this once per shell. The Redis commands below use it (bundled Redis only; for your own Redis, use its `redis-cli`):
@@ -54,6 +56,8 @@ kubectl -n agentops describe pod POD_NAME
 kubectl -n agentops logs POD_NAME --previous
 helm history agentops -n agentops
 ```
+
+`logs --previous` only works for a container that has started and stopped, as in `CrashLoopBackOff`.
 
 The `STATUS` column and the events at the end of `describe` tell you the cause.
 
@@ -79,7 +83,7 @@ A rollback does not undo database changes. That is safe for one version back. Se
 
 ### Add a missing Secret key
 
-`KEY` is the name from the error. The value is read without appearing on screen. Waiting pods start by themselves within a minute or two. If the upgrade had already failed, run it again.
+`KEY` is the name from the error. The value is read without appearing on screen. Waiting pods start by themselves within a minute or two. If the upgrade had already failed, run it again with the same values, so that Helm records it as deployed.
 
 ```bash
 read -rs VALUE
@@ -122,8 +126,8 @@ kubectl -n agentops logs -l app.kubernetes.io/component=worker --tail=30 --prefi
 | What you find | Cause | Fix |
 |---|---|---|
 | `HGET` prints `1` | The queue is paused | Resume it (below) |
-| Worker deployment at `0` replicas | Someone scaled it down | Scale it up (below) |
-| ScaledObject has a `paused` annotation | Autoscaling was paused | Remove it (below) |
+| ScaledObject shows `PAUSED` as `True` | Autoscaling was paused, which can hold the workers at any number, even `0` | Unpause it (below) |
+| Worker deployment at `0` replicas, no ScaledObject | Someone scaled it down | Scale it up (below) |
 | Workers ready, not paused, `wait` above 0, nothing `active` | Workers are no longer taking jobs | `kubectl -n agentops rollout restart deployment agentops-worker` |
 | Worker pods crashing or not ready | See [Pods not starting](#pods-not-starting) | |
 
@@ -135,17 +139,19 @@ kubectl -n agentops logs -l app.kubernetes.io/component=worker --tail=30 --prefi
 rcli EVAL "if redis.call('EXISTS','bull:runs:paused')==1 then redis.call('RENAME','bull:runs:paused','bull:runs:wait') end; redis.call('HDEL','bull:runs:meta','paused'); redis.call('ZADD','bull:runs:marker',0,'0'); return 'resumed'" 0
 ```
 
-**Scale workers up.** Use `autoscaling.minReplicas` if autoscaling is on, otherwise `worker.replicas` (both 2 by default). Without autoscaling, a different number makes the next `helm upgrade` stop on a conflict.
+**Unpause autoscaling.** The workers return within a minute.
+
+```bash
+kubectl -n agentops annotate scaledobject agentops-worker autoscaling.keda.sh/paused- autoscaling.keda.sh/paused-replicas-
+```
+
+**Scale workers up, without autoscaling only.** Use `worker.replicas` from your values (default 2). A different number makes the next `helm upgrade` stop on a conflict.
 
 ```bash
 kubectl -n agentops scale deployment agentops-worker --replicas=2
 ```
 
-**Unpause autoscaling.**
-
-```bash
-kubectl -n agentops annotate scaledobject agentops-worker autoscaling.keda.sh/paused- autoscaling.keda.sh/paused-replicas-
-```
+With autoscaling on, do not scale by hand: KEDA undoes it within a minute, even from `0`. To change the range, upgrade with `autoscaling.minReplicas` and `autoscaling.maxReplicas`.
 
 A worker restart is safe: each worker finishes its step and returns the run to the queue.
 
@@ -175,11 +181,11 @@ kubectl -n agentops logs -l app.kubernetes.io/component=web --tail=30 --prefix
 | Pod `Pending` | No node has room, or the volume cannot attach | Fix the node or storage that `describe` names |
 | Log says `No space left on device` | The volume is full | Expand the claim (needs a storage class that allows it). **Never delete files from the data directory** |
 | `OOMKilled` | Memory limit too low | Raise `postgresql.resources.limits.memory` and upgrade |
-| Web log says `password authentication failed` | The Secret changed, but the password inside PostgreSQL did not | Set it (below) |
+| PostgreSQL log says `password authentication failed` (the web log does not) | The Secret changed, but the password inside PostgreSQL did not | Set it (below) |
 | Pod ready, web still cannot connect | Network policy or DNS | `kubectl -n agentops get networkpolicy,service` |
 | No `agentops-postgresql` StatefulSet | You use an external database | Check the provider's status, and `database-url` in the Secret |
 
-**Set the password inside PostgreSQL** to the value of `postgres-password` in the Secret, then restart the app:
+**Set the password inside PostgreSQL** to the value of `postgres-password` in the Secret, then restart the app. `psql` asks for it twice. This prints the value, so make sure no one can see your screen: `kubectl -n agentops get secret agentops-secrets -o jsonpath='{.data.postgres-password}' | base64 -d`
 
 ```bash
 kubectl -n agentops exec -it agentops-postgresql-0 -- psql -U agentops -d agentops -c '\password agentops'
@@ -225,10 +231,18 @@ rcli --memkeys
 **Something else is in Redis.** AgentOps only uses keys starting with `bull:` and `recovery:`. List the others:
 
 ```bash
-rcli --scan | grep -vE '^(bull|recovery):' | head -20
+rcli --scan | grep -vE '^(bull|recovery):' | sed 's/[0-9][0-9]*/N/g' | sort | uniq -c
 ```
 
-Find out who writes them and stop it. Then delete them by their own prefix. **This data is gone for good**, so check with its owner first.
+Find out who writes them. Compare the connected addresses with the pods. Any address that is not an AgentOps pod or `127.0.0.1` is a suspect. `IDLETIME` is the seconds since a key was last used, so a high number means the writer has stopped.
+
+```bash
+rcli CLIENT LIST | grep -oE ' addr=[0-9.]+' | sort | uniq -c
+kubectl -n agentops get pods -o wide
+rcli OBJECT IDLETIME KEY_NAME
+```
+
+Stop the writer. Then delete them by their own prefix. **This data is gone for good**, so check with its owner first.
 
 ```bash
 kubectl -n agentops exec agentops-redis-0 -- sh -c "redis-cli --scan --pattern 'PREFIX:*' | xargs -r redis-cli UNLINK"
@@ -249,8 +263,46 @@ helm upgrade agentops deploy/chart -n agentops --reset-then-reuse-values \
 |---|---|
 | StatefulSet shows `0/0` | `kubectl -n agentops scale statefulset agentops-redis --replicas=1` |
 | Pod `Pending` or `OOMKilled` | Fix the node, storage, or memory limit that `describe` names |
-| Log reports a damaged append-only file | Repair it with `redis-check-aof --fix`, from a temporary pod that mounts the Redis volume while the StatefulSet is at 0. **This drops the damaged end of the file.** Runs are still in PostgreSQL and are queued again |
+| Log says `Bad file format reading the append only file` | [Repair the file](#repair-a-damaged-redis-file) |
 | No `agentops-redis` StatefulSet | You use an external Redis. Check it, and `redis-url` in the Secret |
+
+### Repair a damaged Redis file
+
+**This cuts the file off at the first damaged byte.** Queue entries after that point are lost. Runs are still in PostgreSQL and are queued again. Stop Redis, then start a temporary pod on its volume:
+
+```bash
+kubectl -n agentops scale statefulset agentops-redis --replicas=0
+kubectl -n agentops wait --for=delete pod/agentops-redis-0 --timeout=2m
+IMAGE=$(kubectl -n agentops get statefulset agentops-redis -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n agentops apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata: { name: redis-repair }
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+  containers:
+    - name: repair
+      image: $IMAGE
+      command: [sleep, "900"]
+      securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+      volumeMounts: [{ name: data, mountPath: /data }]
+  volumes: [{ name: data, persistentVolumeClaim: { claimName: data-agentops-redis-0 } }]
+EOF
+kubectl -n agentops wait --for=condition=Ready pod/redis-repair --timeout=2m
+```
+
+Keep a copy, repair (it asks you to confirm), and start Redis again:
+
+```bash
+kubectl -n agentops exec redis-repair -- cp -a /data/appendonlydir /data/appendonlydir.damaged
+kubectl -n agentops exec -it redis-repair -- redis-check-aof --fix /data/appendonlydir/appendonly.aof.manifest
+kubectl -n agentops delete pod redis-repair
+kubectl -n agentops scale statefulset agentops-redis --replicas=1
+```
+
+Once everything works, remove the copy: `kubectl -n agentops exec agentops-redis-0 -- rm -r /data/appendonlydir.damaged`
 
 ### Confirm recovery
 
@@ -303,8 +355,10 @@ kubectl -n agentops rollout restart deployment agentops-web agentops-worker
 
 ```bash
 helm upgrade agentops deploy/chart -n agentops --reset-then-reuse-values \
-  --set provider.baseUrl=https://llm.example.com/v1,provider.model=MODEL_NAME --wait
+  --set provider.mode=live,provider.baseUrl=https://llm.example.com/v1,provider.model=MODEL_NAME --wait
 ```
+
+Keep `provider.mode=live` in that command. Without it, after a failed upgrade the release can fall back to `mock`.
 
 Do not switch to `provider.mode=mock` to make errors stop. It returns made-up answers that look like real ones.
 
