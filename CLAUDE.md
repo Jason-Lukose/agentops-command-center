@@ -4,9 +4,10 @@
 For platform engineers who must run AI workflow software inside their own environment. It makes the existing AgentOps Command Center installable, upgradeable, and recoverable on any Kubernetes cluster.
 
 ## Current status
-Milestone: 3 (Operate), built and passing locally, waiting for Jason's review
-Done: Milestones 1 and 2 (CI green, pull requests 1 and 2 open) and tasks 3.1 to 3.6 in `PLAN.md`, except the first CI run of the new checks
-Next: push Milestone 3 with Jason's OK, then Milestone 4 (Prove) after approval
+Milestone: all five built and passing locally, 2026-12-26
+Done: every task in `PLAN.md`, except publishing the first release (5.2) and recording the demo (5.4)
+Next: push Milestones 4 and 5 and tag `v0.1.0`, each only with Jason's OK. A tag publishes images for good
+Only Jason can do: the demo and the upgrade, rollback, and restore videos, an install by someone else, and debugging a failing pod live
 Deferred by Jason: the design quizzes for each milestone, until the end
 Known issues: steps can repeat after a crash (ADRs 0002 and 0007). A failed migration can be half applied (`docs/OPERATIONS.md`)
 
@@ -19,7 +20,11 @@ Run from `app/`.
 - Test: `npm test`, `npm run test:integration` (needs Docker), `./scripts/smoke.sh` (port 3000, or set `PORT`)
 - Images: `./scripts/check-images.sh`, then `./scripts/check-web-shutdown.sh`
 - Local Kubernetes, from the repo root: `deploy/kind-up.sh`, then `deploy/check-install.sh` and `deploy/check-external.sh`. Then `deploy/check-upgrade.sh`, `deploy/check-rollback.sh`, and `deploy/check-restore.sh`, one at a time. Remove with `kind delete cluster --name agentops`
+- Monitoring and autoscaling, on that cluster: `deploy/monitoring-up.sh`, then `deploy/check-monitoring.sh`, `deploy/check-autoscale.sh`, and `deploy/check-runbook.sh` (about 35 minutes)
+- Failure exercise: `deploy/exercise.sh start`, then `reveal` and `end`
 - Chart only, no cluster: `deploy/check-chart.sh`
+- Vulnerabilities: `app/scripts/check-vulnerabilities.sh`
+- Offline bundle: `deploy/bundle.sh`, tested by `deploy/check-offline.sh`
 - End to end, with the app running: `npm run test:e2e`
 - Lint: `npm run lint && npm run typecheck && npm run format:check`
 - Benchmark: none yet
@@ -35,9 +40,10 @@ Run from `app/`.
 - **Startup:** `app/src/lib/config.ts` validates settings. The web calls it from `app/src/instrumentation.ts`.
 - **Health:** web in `app/src/app/api/health`, worker in `app/src/worker/healthServer.ts` (port 8081).
 - **Logs:** `app/src/lib/logger.ts`. Its field list is closed on purpose, so do not add a field for prompts or run data.
+- **Metrics:** worker counters in `app/src/lib/metrics.ts`, web gauges in `app/src/lib/metricsServer.ts` (port 9464). Labels come from fixed lists, never run data.
 - **Limits:** `app/src/lib/limits.ts`.
-- **Images:** `app/Dockerfile`, targets `web`, `worker`, and `migrate`. **CI:** `.github/workflows/ci.yml`.
-- **Helm chart:** `deploy/chart`, with every setting checked by `values.schema.json`. Migrations are the hook job in `templates/migrate.yaml`. Guides: `docs/INSTALL.md`, `docs/OPERATIONS.md`.
+- **Images:** `app/Dockerfile`, targets `web`, `worker`, and `migrate`. **CI:** `.github/workflows/ci.yml`. **Release:** `.github/workflows/release.yml` and `deploy/release.sh`.
+- **Helm chart:** `deploy/chart`, with every setting checked by `values.schema.json`. Migrations are the hook job in `templates/migrate.yaml`. Alerts, dashboard, and autoscaling are optional and off by default. Guides: `docs/INSTALL.md`, `docs/OPERATIONS.md`, `docs/RUNBOOK.md`.
 
 ## Rules that must never break
 - The original 135 tests stay green. (Starting point)
@@ -50,6 +56,8 @@ Run from `app/`.
 - Redis persists its data and uses `noeviction`. (K-11)
 - Migrations run in one controlled job, and old and new app versions can run together. (K-15, K-16)
 - A backup counts only after it has been restored into a fresh cluster. (K-19)
+- Metrics are never served through the gateway. (ADR 0009)
+- Every high or critical finding in an image has a decision, with an expiry date if accepted. (K-21)
 - Every LLM workflow has a token limit, a timeout, and a maximum step count. (G-15)
 - Synthetic data only. (G-06)
 - No new product features, service mesh, multi-cluster setup, or custom operator. (Out of scope)
@@ -73,15 +81,18 @@ Run from `app/`.
 - [0006 Chart boundaries](docs/adr/0006-chart-boundaries.md)
 - [0007 Run recovery](docs/adr/0007-run-recovery.md)
 - [0008 Upgrades, rollbacks, and backups](docs/adr/0008-upgrade-and-recovery.md)
+- [0009 Monitoring and autoscaling](docs/adr/0009-monitoring-and-autoscaling.md)
+- [0010 Supply chain](docs/adr/0010-supply-chain.md)
 - Agreed on 2026-12-25: see "Decisions made by Jason" in `PLAN.md`
 - Original app decisions: `docs/DECISIONS.md`
 
 ## Measured results
-Never write an estimate here. Median of 3, local one-node cluster, mock provider, 2026-12-25, [raw output](docs/results/2026-12-25-milestone-3.md):
+Never write an estimate here. Local one-node cluster, mock provider, three rounds unless noted:
 
-- Upgrade under load: 37 s, 0 of 83 runs lost, 0 of 674 health checks failed
-- Rollback of a release that cannot start: 1 s or less, because the old pods keep serving
-- Restore of a 0.2 MB backup: 19 s, or 73 s starting from no cluster
+- Upgrade under load, 2026-12-26: 21 to 22 s, 0 of 59 runs lost, 0 of 510 health checks failed ([raw output](docs/results/2026-12-26-milestone-4.md))
+- Autoscaling 2 to 6 workers: median 9 s, 0 of 269 runs lost, 0 of 1,688 health checks failed (same file)
+- Rollback of a release that cannot start: 1 s or less, because the old pods keep serving ([raw output](docs/results/2026-12-25-milestone-3.md))
+- Restore of a 0.2 MB backup: 19 s, or 73 s (median) starting from no cluster (same file)
 
 ---
 
