@@ -68,6 +68,31 @@ worker:
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 384Mi }
 
+# Needs Prometheus Operator (for example kube-prometheus-stack) in the cluster.
+# Adds scraping for web and worker, the alert rules that docs/RUNBOOK.md
+# explains, and a Grafana dashboard. Two alerts need kube-state-metrics.
+monitoring:
+  enabled: false
+  # Extra labels on the PodMonitors, the PrometheusRule, and the dashboard
+  # ConfigMap, for an operator that only picks up labelled objects. For
+  # kube-prometheus-stack that is usually {release: <its release name>}.
+  labels: {}
+
+# Needs KEDA 2.x in the cluster. KEDA sets the number of workers from the number
+# of unfinished jobs, which it reads from the web pods. worker.replicas is then
+# ignored. Before turning this on or off on a running release, read the note on
+# replicas in deploy/monitoring-up.sh, or the worker count drops to 1 for a moment.
+autoscaling:
+  enabled: false
+  # At least 1, so a queued run never waits for a pod to start.
+  minReplicas: 2
+  maxReplicas: 6
+  # One worker runs one job at a time. KEDA aims for this many unfinished jobs
+  # per worker, so a smaller number adds workers sooner.
+  targetJobsPerWorker: 5
+  # How long the queue must stay low before workers are removed.
+  scaleDownStabilizationSeconds: 120
+
 migrate:
   resources:
     requests: { cpu: 100m, memory: 192Mi }

@@ -1,0 +1,97 @@
+{{- if .Values.monitoring.enabled }}
+{{- $c := dict "root" . "component" "monitoring" }}
+{{- $ns := .Release.Namespace }}
+{{- $r := .Release.Name }}
+{{- $web := printf `namespace="%s",job="%s-web"` $ns $r }}
+{{- $worker := printf `namespace="%s",job="%s-worker"` $ns $r }}
+{{- $pods := printf `namespace="%s",pod=~"%s-(web|worker|postgresql|redis)-.+"` $ns $r }}
+{{- $job := printf `namespace="%s",job_name="%s-migrate"` $ns $r }}
+{{- /* At least twice the longest a step may take, so a slow step is not "stuck". */}}
+{{- $window := printf "%ds" (max 120 (mul 2 .Values.limits.stepTimeoutSeconds)) }}
+{{- $runbook := "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md" }}
+{{- $workersExpected := or .Values.autoscaling.enabled (gt (int .Values.worker.replicas) 0) }}
+# PodsNotStarting and MigrationFailed read kube-state-metrics. Without it they
+# stay silent, except that missing web or worker pods are still noticed.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $r }}
+  labels:
+    {{- include "agentops.labels" $c | nindent 4 }}
+    {{- with .Values.monitoring.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: {{ $ns }}.{{ $r }}
+      rules:
+        - alert: AgentOpsPodsNotStarting
+          # A pod that cannot start, or no web or no worker answering at all.
+          expr: |-
+            max by (namespace, pod) (max_over_time(kube_pod_container_status_waiting_reason{ {{- $pods }},reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|InvalidImageName|CreateContainerConfigError|CreateContainerError|RunContainerError"}[2m])) > 0
+            or max by (namespace, pod) (kube_pod_status_phase{ {{- $pods }},phase="Pending"}) > 0
+            or label_replace(absent(up{ {{- $web }}} == 1), "component", "web", "", "")
+            {{- if $workersExpected }}
+            or label_replace(absent(up{ {{- $worker }}} == 1), "component", "worker", "", "")
+            {{- end }}
+          for: 5m
+          labels: { severity: warning, namespace: {{ $ns }}, release: {{ $r }} }
+          annotations:
+            summary: {{ printf "AgentOps %s: a pod is not starting, or no web or worker pod answers" $r | quote }}
+            runbook_url: {{ $runbook }}#pods-not-starting
+        - alert: AgentOpsQueueStuck
+          # Jobs are waiting and no step has finished. Also true with no workers.
+          expr: |-
+            max(agentops_queue_unfinished_jobs{ {{- $web }}}) > 0
+            unless on () (sum(increase(agentops_step_duration_seconds_count{ {{- $worker }}}[{{ $window }}])) > 0)
+          for: 3m
+          labels: { severity: critical, namespace: {{ $ns }}, release: {{ $r }} }
+          annotations:
+            summary: {{ printf "AgentOps %s: jobs are queued and none is making progress" $r | quote }}
+            runbook_url: {{ $runbook }}#a-stuck-queue
+        - alert: AgentOpsDatabaseDown
+          expr: max(agentops_dependency_up{ {{- $web }},dependency="postgres"}) == 0
+          for: 1m
+          labels: { severity: critical, namespace: {{ $ns }}, release: {{ $r }} }
+          annotations:
+            summary: {{ printf "AgentOps %s: no web pod can reach PostgreSQL" $r | quote }}
+            runbook_url: {{ $runbook }}#database-unavailable
+        - alert: AgentOpsRedisDown
+          expr: max(agentops_dependency_up{ {{- $web }},dependency="redis"}) == 0
+          for: 1m
+          labels: { severity: critical, namespace: {{ $ns }}, release: {{ $r }} }
+          annotations:
+            summary: {{ printf "AgentOps %s: no web pod can reach Redis" $r | quote }}
+            runbook_url: {{ $runbook }}#redis-full
+        - alert: AgentOpsRedisFull
+          # No maximum is reported when Redis has no limit, so this stays quiet.
+          expr: |-
+            max(agentops_redis_memory_used_bytes{ {{- $web }}})
+            / max(agentops_redis_memory_max_bytes{ {{- $web }}}) > 0.9
+          for: 2m
+          labels: { severity: critical, namespace: {{ $ns }}, release: {{ $r }} }
+          annotations:
+            summary: {{ printf "AgentOps %s: Redis is over 90%% of its memory limit and will refuse new runs" $r | quote }}
+            runbook_url: {{ $runbook }}#redis-full
+        - alert: AgentOpsLlmFailing
+          # At least 5 requests, so one failure on a quiet install is not "half".
+          expr: |-
+            sum(increase(agentops_llm_requests_total{ {{- $worker }},outcome!="ok"}[5m]))
+            / sum(increase(agentops_llm_requests_total{ {{- $worker }}}[5m])) > 0.5
+            and sum(increase(agentops_llm_requests_total{ {{- $worker }}}[5m])) >= 5
+          for: 2m
+          labels: { severity: warning, namespace: {{ $ns }}, release: {{ $r }} }
+          annotations:
+            summary: {{ printf "AgentOps %s: more than half of LLM requests are failing" $r | quote }}
+            runbook_url: {{ $runbook }}#llm-provider-failing
+        - alert: AgentOpsMigrationFailed
+          # A job that failed once and then succeeded on retry is not reported.
+          expr: |-
+            max by (namespace, job_name) (kube_job_status_failed{ {{- $job }}}) > 0
+            unless max by (namespace, job_name) (kube_job_status_succeeded{ {{- $job }}}) > 0
+          for: 1m
+          labels: { severity: critical, release: {{ $r }} }
+          annotations:
+            summary: {{ printf "AgentOps %s: the database migration job is failing" $r | quote }}
+            runbook_url: {{ $runbook }}#a-failed-migration
+{{- end }}

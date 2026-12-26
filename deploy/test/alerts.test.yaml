@@ -1,0 +1,343 @@
+# Made-up series for each alert, run by check-chart.sh with "promtool test rules".
+# Every case lists all the alerts that fire 12 minutes in, so it also shows which
+# ones stay quiet.
+rule_files: [rules.yaml]
+evaluation_interval: 30s
+tests:
+  - name: healthy and idle
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples: []
+  - name: healthy and busy, with the retries the mock provider causes
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '20+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '0+20x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '0+20x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+2x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples: []
+  - name: one long step at a time is progress
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '0 0 1 1 1 2 2 2 3 3 3 4 4 4 5 5 5 6 6 6 7 7 7 8 8 8 9 9 9 10 10 10 11 11 11 12 12' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples: []
+  - name: one failed request on a quiet install
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '0+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0 0 0 0 1+0x40' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples: []
+  - name: every worker gone while jobs wait
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1 1 stale' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '3+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '0 20 stale' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '0 20 stale' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0 0 stale' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsPodsNotStarting"}', value: 1 }
+          - { labels: '{alertname="AgentOpsQueueStuck"}', value: 1 }
+  - name: workers running but not taking jobs
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '3+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsQueueStuck"}', value: 1 }
+  - name: every worker gone while idle
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsPodsNotStarting"}', value: 1 }
+  - name: every web pod gone
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsPodsNotStarting"}', value: 1 }
+  - name: web pods not answering
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '0+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsPodsNotStarting"}', value: 1 }
+  - name: database down
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsDatabaseDown"}', value: 1 }
+  - name: Redis down, so no queue numbers
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '0+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsRedisDown"}', value: 1 }
+  - name: Redis nearly full
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '190000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsRedisFull"}', value: 1 }
+  - name: Redis without a memory limit
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '900000000+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples: []
+  - name: most LLM requests failing
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '0+1x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+9x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsLlmFailing"}', value: 1 }
+  - name: migration job failing
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '2+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsMigrationFailed"}', value: 1 }
+  - name: migration job that succeeded on retry
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples: []
+  - name: a worker in a crash loop, seen as waiting only now and then
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+      - { series: 'kube_pod_container_status_waiting_reason{namespace="agentops",pod="agentops-worker-5d9-abc",reason="CrashLoopBackOff",job="kube-state-metrics"}', values: '1 _ 1 _ _ 1 _ 1 _ 1 _ _ 1 _ 1 _ 1 _ 1 _ 1 _ 1 _ 1 _ 1 _ 1 _ 1 _ 1' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples:
+          - { labels: '{alertname="AgentOpsPodsNotStarting"}', value: 1 }
+  - name: a pod that is Pending for two minutes
+    interval: 30s
+    input_series:
+      - { series: 'up{namespace="agentops",job="agentops-web",pod="w1"}', values: '1+0x60' }
+      - { series: 'up{namespace="agentops",job="agentops-worker",pod="k1"}', values: '1+0x60' }
+      - { series: 'agentops_queue_unfinished_jobs{namespace="agentops",job="agentops-web"}', values: '0+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="postgres"}', values: '1+0x60' }
+      - { series: 'agentops_dependency_up{namespace="agentops",job="agentops-web",dependency="redis"}', values: '1+0x60' }
+      - { series: 'agentops_redis_memory_used_bytes{namespace="agentops",job="agentops-web"}', values: '10000000+0x60' }
+      - { series: 'agentops_redis_memory_max_bytes{namespace="agentops",job="agentops-web"}', values: '201326592+0x60' }
+      - { series: 'agentops_step_duration_seconds_count{namespace="agentops",job="agentops-worker",pod="k1",type="transform",status="succeeded"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="ok"}', values: '10+0x60' }
+      - { series: 'agentops_llm_requests_total{namespace="agentops",job="agentops-worker",pod="k1",outcome="error"}', values: '0+0x60' }
+      - { series: 'kube_job_status_failed{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '0+0x60' }
+      - { series: 'kube_job_status_succeeded{namespace="agentops",job_name="agentops-migrate",job="kube-state-metrics"}', values: '1+0x60' }
+      - { series: 'kube_pod_status_phase{namespace="agentops",pod="agentops-worker-5d9-abc",phase="Pending",job="kube-state-metrics"}', values: '0 0 1 1 1 1 0+0x40' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 12m
+        exp_samples: []

@@ -5,7 +5,10 @@ metadata:
   name: {{ .Release.Name }}-worker
   labels: {{- include "agentops.labels" $c | nindent 4 }}
 spec:
+  # Left out with autoscaling on, so that an upgrade never undoes KEDA's count.
+  {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.worker.replicas }}
+  {{- end }}
   selector:
     matchLabels: {{- include "agentops.selector" $c | nindent 6 }}
   template:
