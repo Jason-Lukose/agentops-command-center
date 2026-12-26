@@ -43,7 +43,8 @@ start_load
 wait_load '.succeeded >= 1 and .unfinished >= 3'
 # Watching also reports the previous job being deleted, so note which that is.
 old_job=$(k get job agentops-migrate --ignore-not-found -o jsonpath='{.metadata.uid}')
-k get jobs -l app.kubernetes.io/component=migrate --watch-only -o jsonpath='{.metadata.uid}{"\n"}' >"$tmp/jobs" 2>/dev/null &
+# kubectl itself, not the k function, so that $! is the process to stop.
+kubectl --context kind-agentops -n agentops get jobs -l app.kubernetes.io/component=migrate --watch-only -o jsonpath='{.metadata.uid}{"\n"}' >"$tmp/jobs" 2>/dev/null &
 watch=$!
 
 echo "upgrading while runs are active"

@@ -44,6 +44,13 @@ describe("parseConfig (K-04)", () => {
     expect(problems({ ...mock, [name]: undefined })).toEqual([]);
   });
 
+  it("checks METRICS_PORT", () => {
+    expect(problems({ ...mock, METRICS_PORT: "9464" })).toEqual([]);
+    for (const value of ["0", "http", "70000"]) {
+      expect(problems({ ...mock, METRICS_PORT: value })).toEqual([expect.stringContaining("METRICS_PORT")]);
+    }
+  });
+
   it("reports every problem at once", () => {
     const found = problems({}).join("\n");
     for (const name of ["DATABASE_URL", "REDIS_URL", "PROVIDER_MODE"]) expect(found).toContain(name);

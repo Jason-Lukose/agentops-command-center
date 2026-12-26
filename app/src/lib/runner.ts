@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { stepTimeoutMs } from "./limits";
 import { log, withLogContext } from "./logger";
+import { countLlmRequest, runsFinished, stepDuration, stepRetries } from "./metrics";
 import { runExecutor, isRetryable } from "./executors";
 import { persistEvaluationResult } from "./evaluators";
 import { getProvider } from "./providers";
@@ -70,6 +71,7 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<RunOutc
         finishedAt: new Date(),
       },
     });
+    runsFinished.inc({ status: "failed" });
     return;
   }
 
@@ -143,7 +145,7 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<RunOutc
     });
     timedOut.catch(() => {}); // Also fires after a step that finished in time.
     const limitedProvider: Provider = {
-      complete: (req) => provider.complete({ ...req, signal: timeLimit }),
+      complete: (req) => countLlmRequest(() => provider.complete({ ...req, signal: timeLimit }), timeLimit),
     };
 
     let retryCount = 0;
@@ -169,6 +171,7 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<RunOutc
             return handBack(prisma, runId);
           }
           retryCount += 1;
+          stepRetries.inc({ type: step.type });
           log.warn("step retrying", { stepId: step.id, stepType: step.type, attempt: retryCount, err });
           continue;
         }
@@ -199,6 +202,8 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<RunOutc
         costEstimate: result.costEstimate ?? null,
       },
     });
+
+    stepDuration.observe({ type: step.type, status: result.status }, latencyMs / 1000);
 
     // The error text can quote run data, so it stays in the trace, not the log.
     log.info("step finished", {
@@ -267,6 +272,7 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<RunOutc
   if (guarded.count === 0) {
     log.warn("run already finished; skipping succeeded");
   } else {
+    runsFinished.inc({ status: "succeeded" });
     log.info("run finished", { status: "succeeded" });
   }
 }
@@ -296,6 +302,7 @@ async function failRun(
   if (guarded.count === 0) {
     log.warn("run already finished; skipping failed");
   } else {
+    runsFinished.inc({ status: "failed" });
     log.info("run finished", { status: "failed" });
   }
 }

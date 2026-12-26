@@ -1,0 +1,55 @@
+# A small local Prometheus and Grafana for the kind cluster, used by
+# monitoring-up.sh. Not a production setup: nothing is saved across restarts.
+fullnameOverride: monitoring
+
+# Nothing here would receive an alert. Alerts are read in Prometheus and Grafana.
+alertmanager: { enabled: false }
+# The chart's own rules and dashboards are about the cluster, not the app, and
+# several would fire on kind.
+defaultRules: { create: false }
+nodeExporter: { enabled: false }
+kubeApiServer: { enabled: false }
+kubelet: { enabled: false }
+kubeControllerManager: { enabled: false }
+coreDns: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+
+prometheus:
+  prometheusSpec:
+    retention: 2h
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    resources:
+      requests: { cpu: 50m, memory: 256Mi }
+      limits: { memory: 768Mi }
+
+prometheusOperator:
+  # Rules are checked with promtool in check-chart.sh instead.
+  admissionWebhooks: { enabled: false }
+  tls: { enabled: false }
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+grafana:
+  # monitoring-up.sh creates this Secret with a random password.
+  admin:
+    existingSecret: grafana-admin
+    userKey: user
+    passwordKey: password
+  defaultDashboardsEnabled: false
+  sidecar:
+    dashboards: { searchNamespace: ALL }
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 192Mi }
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 512Mi }

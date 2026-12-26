@@ -5,6 +5,10 @@ h() { helm --kube-context kind-agentops -n agentops "$@"; }
 fail() { echo "FAIL: $*" >&2; k get pods >&2; exit 1; }
 site=https://agentops.localhost:8443
 values=(-f values-demo.yaml -f kind/values-local.yaml)
+# Keep monitoring and autoscaling on if monitoring-up.sh turned them on.
+if [ "$(h get values agentops -o json | jq '.monitoring.enabled // false')" = true ]; then
+  values+=(-f kind/values-monitoring.yaml)
+fi
 tmp=$(mktemp -d)
 load_pid=
 start_rev=

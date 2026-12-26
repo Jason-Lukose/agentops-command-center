@@ -51,6 +51,10 @@
 6. On completion the runner sets `Run.status = succeeded|failed`, `finishedAt`, and `latencyMs` — `latencyMs` is the **sum of that run's `StepExecution.latencyMs`** (execution time only), not wall-clock `finishedAt − startedAt`, so time spent waiting on a human approval is excluded. The same shared helper (`executionLatencyMs` in `src/lib/runner.ts`) is used by the reject/cancel routes so `avg(latencyMs)` on the dashboard compares like with like.
 7. UI reads state by **polling** `GET /api/runs/{id}` on a 2s SWR interval until a terminal status. No WebSockets in MVP.
 
+### Metrics
+
+Both processes serve Prometheus text at `GET /metrics` on an internal port, never on the public one. The worker uses its health port (8081) for counts of runs, steps, retries, LLM requests, and recoveries (`src/lib/metrics.ts`). The web process uses `METRICS_PORT` (9464) for dependency, queue, and Redis memory gauges, read at each scrape (`src/lib/metricsServer.ts`), so they stay available when every worker is down. A value that cannot be read is left out of the scrape rather than reported as 0. Counters live in the worker's memory and restart at 0, and every web pod reports the same queue numbers, so queries use `rate()` or `increase()` for the counters and `max` for the gauges. Labels come from fixed lists and never hold IDs or run data.
+
 ## Project Layout
 
 ```

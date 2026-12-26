@@ -9,3 +9,6 @@ export class ProviderTransientError extends Error {
     this.name = "ProviderTransientError";
   }
 }
+
+/** A request the provider gave up waiting for. Retried like any transient failure. */
+export class ProviderTimeoutError extends ProviderTransientError {}

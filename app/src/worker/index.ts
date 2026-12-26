@@ -3,6 +3,7 @@ import { WaitingError, Worker, type Job } from "bullmq";
 import { prisma } from "../lib/db";
 import { getRedisConnection, RUNS_QUEUE_NAME, type RunJobData } from "../lib/queue";
 import { log, withLogContext } from "../lib/logger";
+import { runsFinished } from "../lib/metrics";
 import { executeRun, type RunOutcome } from "../lib/runner";
 import { validateConfigOrExit } from "../lib/config";
 import { stepTimeoutMs } from "../lib/limits";
@@ -28,13 +29,17 @@ const worker = new Worker<RunJobData>(
       // run to land in a terminal, visible state rather than hang forever.
       log.error("unhandled error executing run", { runId, err });
       await prisma.run
-        .update({
-          where: { id: runId },
+        .updateMany({
+          // Never overwrite a finished run. It also keeps the count exact.
+          where: { id: runId, status: { notIn: ["succeeded", "failed", "canceled"] } },
           data: {
             status: "failed",
             errorMessage: err instanceof Error ? err.message : "Unhandled worker error",
             finishedAt: new Date(),
           },
+        })
+        .then(({ count }) => {
+          if (count > 0) runsFinished.inc({ status: "failed" });
         })
         .catch((updateErr) => {
           log.error("failed to mark run as failed", { runId, err: updateErr });

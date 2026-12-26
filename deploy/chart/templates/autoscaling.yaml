@@ -1,0 +1,43 @@
+{{- if .Values.autoscaling.enabled }}
+{{- $a := .Values.autoscaling }}
+{{- $c := dict "root" . "component" "worker" }}
+{{- if lt (int $a.maxReplicas) (int $a.minReplicas) }}
+{{- fail "/autoscaling/maxReplicas must be at least autoscaling.minReplicas" }}
+{{- end }}
+# KEDA turns this into an HPA. It reads the queue depth from the web pods, so it
+# needs no Redis password and no way through the database network policy.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ .Release.Name }}-worker
+  labels: {{- include "agentops.labels" $c | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ .Release.Name }}-worker
+  minReplicaCount: {{ int $a.minReplicas }}
+  maxReplicaCount: {{ int $a.maxReplicas }}
+  # If the queue depth cannot be read three times in a row (web or Redis down),
+  # keep the current number of workers, and at least the minimum.
+  fallback:
+    failureThreshold: 3
+    replicas: {{ int $a.minReplicas }}
+    behavior: currentReplicasIfHigher
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        # A removed worker finishes its step and returns the run to the queue
+        # (ADR 0002). Removing a few at a time keeps that rare.
+        scaleDown:
+          stabilizationWindowSeconds: {{ int $a.scaleDownStabilizationSeconds }}
+          policies:
+            - { type: Pods, value: 2, periodSeconds: 30 }
+  triggers:
+    - type: metrics-api
+      # Total jobs divided by the number of workers. Fallback requires this type.
+      metricType: AverageValue
+      metadata:
+        url: http://{{ .Release.Name }}-web-metrics.{{ .Release.Namespace }}.svc:9464/metrics
+        format: prometheus
+        valueLocation: agentops_queue_unfinished_jobs
+        targetValue: {{ int $a.targetJobsPerWorker | quote }}
+{{- end }}
