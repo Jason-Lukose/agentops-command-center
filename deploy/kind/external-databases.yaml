@@ -1,0 +1,38 @@
+# Stand-ins for a customer's own databases, outside the chart. Test only: no
+# password and no saved data.
+apiVersion: v1
+kind: Pod
+metadata: { name: postgres, labels: { app: postgres } }
+spec:
+  containers:
+    - name: postgres
+      image: postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+      env:
+        - { name: POSTGRES_HOST_AUTH_METHOD, value: trust }
+        - { name: POSTGRES_USER, value: customer }
+        - { name: POSTGRES_DB, value: customerdb }
+      readinessProbe:
+        exec: { command: [pg_isready, -h, 127.0.0.1, -U, customer, -d, customerdb] }
+        periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres }
+spec: { selector: { app: postgres }, ports: [{ port: 5432 }] }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: redis, labels: { app: redis } }
+spec:
+  containers:
+    - name: redis
+      image: redis@sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3
+      args: [redis-server, --maxmemory-policy, noeviction]
+      readinessProbe:
+        exec: { command: [redis-cli, ping] }
+        periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata: { name: redis }
+spec: { selector: { app: redis }, ports: [{ port: 6379 }] }
