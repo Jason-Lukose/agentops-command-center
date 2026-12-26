@@ -4,11 +4,11 @@
 For platform engineers who must run AI workflow software inside their own environment. It makes the existing AgentOps Command Center installable, upgradeable, and recoverable on any Kubernetes cluster.
 
 ## Current status
-Milestone: 2 (Install), built and passing locally, waiting for Jason's review
-Done: Milestone 1 (CI green on its pull request) and tasks 2.1 to 2.7 in `PLAN.md`, except the first CI run of the install test
-Next: push Milestone 2 with Jason's OK, then Milestone 3 (Operate) after approval
+Milestone: 3 (Operate), built and passing locally, waiting for Jason's review
+Done: Milestones 1 and 2 (CI green, pull requests 1 and 2 open) and tasks 3.1 to 3.6 in `PLAN.md`, except the first CI run of the new checks
+Next: push Milestone 3 with Jason's OK, then Milestone 4 (Prove) after approval
 Deferred by Jason: the design quizzes for each milestone, until the end
-Known issues: a run can be saved but never queued if the web process dies between the two writes (F8 in `docs/AUDIT.md`, planned for Milestone 3)
+Known issues: steps can repeat after a crash (ADRs 0002 and 0007). A failed migration can be half applied (`docs/OPERATIONS.md`)
 
 ## Commands
 Run from `app/`.
@@ -18,7 +18,7 @@ Run from `app/`.
 - Run for development: `npm run dev` and, in a second terminal, `npm run worker`
 - Test: `npm test`, `npm run test:integration` (needs Docker), `./scripts/smoke.sh` (port 3000, or set `PORT`)
 - Images: `./scripts/check-images.sh`, then `./scripts/check-web-shutdown.sh`
-- Local Kubernetes, from the repo root: `deploy/kind-up.sh`, then `deploy/check-install.sh` and `deploy/check-external.sh`. Remove with `kind delete cluster --name agentops`
+- Local Kubernetes, from the repo root: `deploy/kind-up.sh`, then `deploy/check-install.sh` and `deploy/check-external.sh`. Then `deploy/check-upgrade.sh`, `deploy/check-rollback.sh`, and `deploy/check-restore.sh`, one at a time. Remove with `kind delete cluster --name agentops`
 - Chart only, no cluster: `deploy/check-chart.sh`
 - End to end, with the app running: `npm run test:e2e`
 - Lint: `npm run lint && npm run typecheck && npm run format:check`
@@ -30,13 +30,14 @@ Run from `app/`.
 - **Worker:** `app/src/worker/index.ts` takes the job and calls `app/src/lib/runner.ts`, which runs each step and saves its result.
 - **Queue:** BullMQ, in `app/src/lib/queue.ts`.
 - **LLM providers:** `app/src/lib/providers`, mock by default.
+- **Recovery:** `app/src/lib/recovery.ts` queues unfinished runs whose job is missing.
 - **Data:** PostgreSQL through Prisma, in `app/prisma`. It is the source of truth; Redis holds only queue state.
 - **Startup:** `app/src/lib/config.ts` validates settings. The web calls it from `app/src/instrumentation.ts`.
 - **Health:** web in `app/src/app/api/health`, worker in `app/src/worker/healthServer.ts` (port 8081).
 - **Logs:** `app/src/lib/logger.ts`. Its field list is closed on purpose, so do not add a field for prompts or run data.
 - **Limits:** `app/src/lib/limits.ts`.
 - **Images:** `app/Dockerfile`, targets `web`, `worker`, and `migrate`. **CI:** `.github/workflows/ci.yml`.
-- **Helm chart:** `deploy/chart`, with every setting checked by `values.schema.json`. Migrations are the hook job in `templates/migrate.yaml`. Install guide: `docs/INSTALL.md`.
+- **Helm chart:** `deploy/chart`, with every setting checked by `values.schema.json`. Migrations are the hook job in `templates/migrate.yaml`. Guides: `docs/INSTALL.md`, `docs/OPERATIONS.md`.
 
 ## Rules that must never break
 - The original 135 tests stay green. (Starting point)
@@ -70,11 +71,17 @@ Run from `app/`.
 - [0004 Container images](docs/adr/0004-container-images.md)
 - [0005 Migration job](docs/adr/0005-migration-job.md)
 - [0006 Chart boundaries](docs/adr/0006-chart-boundaries.md)
+- [0007 Run recovery](docs/adr/0007-run-recovery.md)
+- [0008 Upgrades, rollbacks, and backups](docs/adr/0008-upgrade-and-recovery.md)
 - Agreed on 2026-12-25: see "Decisions made by Jason" in `PLAN.md`
 - Original app decisions: `docs/DECISIONS.md`
 
 ## Measured results
-None yet. Never write an estimate here.
+Never write an estimate here. Median of 3, local one-node cluster, mock provider, 2026-12-25, [raw output](docs/results/2026-12-25-milestone-3.md):
+
+- Upgrade under load: 37 s, 0 of 83 runs lost, 0 of 674 health checks failed
+- Rollback of a release that cannot start: 1 s or less, because the old pods keep serving
+- Restore of a 0.2 MB backup: 19 s, or 73 s starting from no cluster
 
 ---
 

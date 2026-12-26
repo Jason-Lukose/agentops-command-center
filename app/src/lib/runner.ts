@@ -118,9 +118,9 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<RunOutc
       continue; // Already completed in a prior worker pass.
     }
     if (execution.status === "failed") {
-      // Defensive guard: a failed step should already have short-circuited
-      // the run on the pass that produced it.
-      break;
+      // The worker died after saving the failed step but before failing the
+      // run. Finish that now, or the run would be reported as succeeded.
+      return failRun(prisma, runId, workflow.steps.slice(i + 1), execution.errorMessage);
     }
     if (deps.shutdown?.aborted) return handBack(prisma, runId);
 
@@ -247,29 +247,7 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<RunOutc
     }
 
     if (result.status === "failed") {
-      const remainingSteps = workflow.steps.slice(i + 1);
-      if (remainingSteps.length > 0) {
-        await prisma.stepExecution.updateMany({
-          where: { runId, position: { in: remainingSteps.map((s) => s.position) } },
-          data: { status: "skipped" },
-        });
-      }
-      const finishedAt = new Date();
-      const guarded = await prisma.run.updateMany({
-        where: { id: runId, status: { notIn: TERMINAL_RUN_STATUS_LIST } },
-        data: {
-          status: "failed",
-          errorMessage: result.errorMessage ?? "Step failed",
-          finishedAt,
-          latencyMs: await executionLatencyMs(prisma, runId),
-        },
-      });
-      if (guarded.count === 0) {
-        log.warn("run already finished; skipping failed");
-      } else {
-        log.info("run finished", { status: "failed" });
-      }
-      return;
+      return failRun(prisma, runId, workflow.steps.slice(i + 1), result.errorMessage);
     }
 
     priorOutputs.push(result.output);
@@ -290,6 +268,35 @@ async function executeRunSteps(runId: string, deps: RunnerDeps): Promise<RunOutc
     log.warn("run already finished; skipping succeeded");
   } else {
     log.info("run finished", { status: "succeeded" });
+  }
+}
+
+/** Skips the steps after the failed one and marks the run failed. */
+async function failRun(
+  prisma: PrismaClient,
+  runId: string,
+  remainingSteps: { position: number }[],
+  errorMessage: string | null | undefined,
+): Promise<void> {
+  if (remainingSteps.length > 0) {
+    await prisma.stepExecution.updateMany({
+      where: { runId, position: { in: remainingSteps.map((s) => s.position) } },
+      data: { status: "skipped" },
+    });
+  }
+  const guarded = await prisma.run.updateMany({
+    where: { id: runId, status: { notIn: TERMINAL_RUN_STATUS_LIST } },
+    data: {
+      status: "failed",
+      errorMessage: errorMessage ?? "Step failed",
+      finishedAt: new Date(),
+      latencyMs: await executionLatencyMs(prisma, runId),
+    },
+  });
+  if (guarded.count === 0) {
+    log.warn("run already finished; skipping failed");
+  } else {
+    log.info("run finished", { status: "failed" });
   }
 }
 

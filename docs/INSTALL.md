@@ -160,4 +160,4 @@ Every pod should be `Running` and ready, and `agentops-migrate` should be `Compl
 - **Changed a Secret?** Restart the pods: `kubectl -n agentops rollout restart deployment`. A new `postgres-password` also has to be set inside PostgreSQL, because the Secret is only read when the database is first created.
 - **Stopping a worker** can take up to 75 seconds. It finishes the current step and hands the run to another worker.
 - **Uninstalling** with `helm uninstall agentops -n agentops` keeps the database volumes. Deleting the volume claims erases the data for good.
-- **Upgrades, rollbacks, and backups** are not covered yet. They come in Milestone 3.
+- **Upgrades, rollbacks, and backups:** see [OPERATIONS.md](OPERATIONS.md).

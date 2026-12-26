@@ -1,7 +1,7 @@
 # PLAN: AgentOps on Kubernetes
 
 Source: `PROJECT_REQUIREMENTS.md`, "Rules for every project" and Project 2.
-Status: **Milestone 1 built, CI green, pull request open. Milestone 2 started on 2026-12-25 at Jason's request.** The design quizzes are deferred to the end, also at Jason's request.
+Status: **Milestones 1 and 2 built, CI green, pull requests open. Milestone 3 built on 2026-12-25 and passing locally, waiting for review.** The design quizzes are deferred to the end, also at Jason's request.
 Researched 2026-12-25.
 
 ## Decisions made by Jason (2026-12-25)
@@ -114,9 +114,27 @@ Covers K-06 to K-13 (K-14 is Milestone 4), K-20, and K-24. One task is one small
 - ASSUMPTION: one Secret, created by the operator, holds every credential. The chart only knows its name.
 - ASSUMPTION: no CPU limits. The requirement asks for memory limits only, and CPU limits slow a pod down even when the node is idle.
 
+## Milestone 3: Operate
+
+Covers K-15 to K-19 and audit finding F8. The Milestone 1 and 2 checks keep passing.
+
+| # | Task | Proof |
+|---|---|---|
+| 3.1 | Recover runs that PostgreSQL says are unfinished but Redis has no job for (F8). Workers look for them regularly, and give up on a run with a clear error after 3 recoveries | `npm test -- recovery` and `npm run test:integration -- recovery`: a saved but never queued run finishes, a run with a live job is not queued twice, and a run that keeps crashing ends as failed |
+| 3.2 | Refuse migrations the previous version cannot run with, such as dropping or renaming a column | `npm test -- migrations`, so also in CI: every migration passes, and each refused kind has a test |
+| 3.3 | Upgrade under load, with a new migration, while a client starts and approves runs and polls health through the gateway | `deploy/check-upgrade.sh`: every accepted run finishes, no failed health check, one migration job. Three times (G-10) |
+| 3.4 | Roll back a broken release, and survive a failed migration | `deploy/check-rollback.sh`: the site keeps answering, rollback finishes, a workflow succeeds. Three times |
+| 3.5 | Back up PostgreSQL and restore it into a new cluster | `deploy/check-restore.sh`: identical data, a paused run can be approved, and a run that was queued at backup time finishes. Three times |
+| 3.6 | `docs/OPERATIONS.md` (upgrade, rollback, backup, restore), ADRs, CI, results | The commands in the guide are the ones the checks run |
+
+### Assumptions to veto
+
+- ASSUMPTION: only PostgreSQL is backed up. Redis holds queue state that 3.1 rebuilds from PostgreSQL.
+- ASSUMPTION: backup is a script that writes a file on the operator's machine, not a scheduled job in the chart. Where backups are kept, and how often they run, is the customer's choice.
+- ASSUMPTION: the test's version B is version A plus one extra migration that exists only in the test.
+
 ## Later milestones (detailed when reached)
 
-3. **Operate:** migration job, F8 recovery, upgrade under load, rollback, backup and restore. MVP complete.
 4. **Prove:** dashboards, alerts, autoscaling, failure exercise, runbook, root-cause analysis.
 5. **Ship:** image scanning, SBOM, signing, published chart, recorded install.
 

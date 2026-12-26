@@ -52,7 +52,10 @@ export const POST = withErrorHandling(async (req: NextRequest, { params }: Route
     await enqueueRun(id);
   } catch (err) {
     log.error("failed to re-enqueue run after approval", { runId: id, err });
-    throw new ApiError("internal_error", "Run approved but failed to re-enqueue for execution");
+    throw new ApiError(
+      "internal_error",
+      "Run approved but not yet queued; a worker will queue it automatically",
+    );
   }
 
   const body: RunActionResponse = { run };

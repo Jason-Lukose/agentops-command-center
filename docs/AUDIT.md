@@ -30,7 +30,7 @@ Date: 2026-12-25. Commit audited: `affe47d`. Nothing was changed before this was
 | F5 | If Redis is down, enqueue is configured to retry forever, so the request may hang instead of failing | Read | 1.5 |
 | F6 | Worker shutdown waits for the whole run, with no upper bound | Read | 1.8 |
 | F7 | LLM calls have a 30s timeout but no token limit. Workflows have no maximum step count (G-15) | Read | 1.7 |
-| F8 | A run can be saved to PostgreSQL but never queued if the process dies between the two writes. A job that stalls twice is failed by BullMQ without updating the run row | Read | Milestone 3, needed for K-17 |
+| F8 | A run can be saved to PostgreSQL but never queued if the process dies between the two writes. A job that stalls twice is failed by BullMQ without updating the run row | Read | 3.1 (ADR 0007) |
 
 ## Baseline to protect
 

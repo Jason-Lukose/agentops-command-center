@@ -19,12 +19,12 @@ Rules G-09 to G-14 and G-16 to G-17 are added in the milestone that first needs 
 | K-11 | Persistent data, Redis noeviction | 2 | `deploy/check-install.sh` | **Passed** [2026-12-25](results/2026-12-25-milestone-2.md) |
 | K-12 | HTTPS through Gateway API | 2 | `deploy/check-install.sh` | **Passed** [2026-12-25](results/2026-12-25-milestone-2.md) |
 | K-13 | Only app pods reach the bundled databases | 2 | `deploy/check-install.sh`, with an app pod as the control | **Passed** [2026-12-25](results/2026-12-25-milestone-2.md) |
-| K-15 | Migrations as one controlled job | 3 | To be defined | Pending |
-| K-16 | Old and new versions run together, safe rollback documented | 3 | To be defined | Pending |
-| K-17 | Upgrade during active runs without losing one | 3 | To be defined | Pending |
-| K-18 | Roll back a broken release | 3 | To be defined | Pending |
-| K-19 | Backup restored into a fresh cluster | 3 | To be defined | Pending |
-| K-20 | CI lints, installs, and smoke-tests the chart | 2 | CI job `install test` | Pending: scripts pass locally, not yet run on GitHub |
+| K-15 | Migrations as one controlled job | 3 | `deploy/check-upgrade.sh` | **Passed** [2026-12-25](results/2026-12-25-milestone-3.md) |
+| K-16 | Old and new versions run together, safe rollback documented | 3 | `migrations.test.ts`, `deploy/check-upgrade.sh`; [OPERATIONS.md](OPERATIONS.md) | **Passed** [2026-12-25](results/2026-12-25-milestone-3.md) |
+| K-17 | Upgrade during active runs without losing one | 3 | `deploy/check-upgrade.sh`, `integration/recovery.itest.ts` | **Passed** [2026-12-25](results/2026-12-25-milestone-3.md) |
+| K-18 | Roll back a broken release | 3 | `deploy/check-rollback.sh` | **Passed** [2026-12-25](results/2026-12-25-milestone-3.md) |
+| K-19 | Backup restored into a fresh cluster | 3 | `deploy/check-restore.sh` | **Passed** [2026-12-25](results/2026-12-25-milestone-3.md) |
+| K-20 | CI lints, installs, and smoke-tests the chart | 2 | CI job `install test` | **Passed** 2026-12-25, [CI run](https://github.com/Jason-Lukose/agentops-command-center/actions/runs/51888687796) |
 | K-21 | Image scanning with a decision per finding | 5 | To be defined | Pending |
 | K-24 | INSTALL.md | 2 | Manual: every command in the guide run on an empty cluster | **Passed** [2026-12-25](results/2026-12-25-milestone-2.md) |
 | K-25 | RUNBOOK.md | 4 | To be defined | Pending |
