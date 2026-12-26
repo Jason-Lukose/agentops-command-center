@@ -43,13 +43,22 @@ began=$SECONDS
 # different count would stop on a server-side apply conflict. An unowned field
 # is simply taken over by the next apply.
 set_replicas() { # deployment, count
-  local at
-  k patch deployment "$1" --field-manager=agentops-restore --type=merge -p "{\"spec\":{\"replicas\":$2}}" >/dev/null
-  at=$(k get deployment "$1" --show-managed-fields -o jsonpath='{range .metadata.managedFields[*]}{.manager}{"\n"}{end}' |
-    awk '$0 == "agentops-restore" { print NR - 1; exit }')
-  [ -z "$at" ] || k patch deployment "$1" --type=json -p "[
-    {\"op\":\"test\",\"path\":\"/metadata/managedFields/$at/manager\",\"value\":\"agentops-restore\"},
-    {\"op\":\"remove\",\"path\":\"/metadata/managedFields/$at\"}]" >/dev/null
+  local at error=
+  k patch deployment "$1" --field-manager=agentops-restore --type=merge -p "{\"spec\":{\"replicas\":$2}}" >/dev/null || return 1
+  # An owner can only be removed by its position in the list. Kubernetes updates
+  # a running deployment all the time, which can move it. The patch is then
+  # refused, so look again.
+  for _ in $(seq 20); do
+    at=$(k get deployment "$1" --show-managed-fields -o jsonpath='{range .metadata.managedFields[*]}{.manager}{"\n"}{end}' |
+      awk '$0 == "agentops-restore" && !seen++ { print NR - 1 }') || return 1
+    [ -n "$at" ] || return 0
+    error=$(k patch deployment "$1" --type=json -p "[
+      {\"op\":\"test\",\"path\":\"/metadata/managedFields/$at/manager\",\"value\":\"agentops-restore\"},
+      {\"op\":\"remove\",\"path\":\"/metadata/managedFields/$at\"}]" 2>&1 >/dev/null) && return 0
+    sleep 0.2
+  done
+  echo "could not let go of the replica count of $1: $error" >&2
+  return 1
 }
 count_runs() {
   in_pod sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qAt -v ON_ERROR_STOP=1' <<'SQL'

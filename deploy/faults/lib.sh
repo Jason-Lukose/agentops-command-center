@@ -1,6 +1,8 @@
 # Shared by the fault scripts, check-runbook.sh and exercise.sh. Sourced from
 # deploy/. Only ever touches the kind cluster made by kind-up.sh.
 # shellcheck shell=bash
+# shellcheck source=../test/ready.sh
+source test/ready.sh
 k() { kubectl --context kind-agentops -n agentops "$@"; }
 h() { helm --kube-context kind-agentops -n agentops "$@"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -79,7 +81,10 @@ new_workflow_succeeds() {
 
 site_ready() {
   for _ in $(seq 120); do
-    api $site/api/health/ready 2>/dev/null | jq -e '.status == "ok"' >/dev/null 2>&1 && return
+    api $site/api/health/ready 2>/dev/null | jq -e '.status == "ok"' >/dev/null 2>&1 && {
+      web_ready k || fail "a web pod cannot reach a database"
+      return
+    }
     sleep 1
   done
   fail "the site is not ready"

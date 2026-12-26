@@ -30,9 +30,16 @@ source_autoscaling() { # pause or resume
 source_replicas() {
   local at
   source_k patch deployment agentops-worker --field-manager=agentops-check --type=merge -p "{\"spec\":{\"replicas\":$1}}" >/dev/null
-  at=$(source_k get deployment agentops-worker --show-managed-fields -o jsonpath='{range .metadata.managedFields[*]}{.manager}{"\n"}{end}' |
-    awk '$0 == "agentops-check" { print NR - 1; exit }')
-  [ -z "$at" ] || source_k patch deployment agentops-worker --type=json -p "[{\"op\":\"remove\",\"path\":\"/metadata/managedFields/$at\"}]" >/dev/null
+  for _ in $(seq 20); do
+    at=$(source_k get deployment agentops-worker --show-managed-fields -o jsonpath='{range .metadata.managedFields[*]}{.manager}{"\n"}{end}' |
+      awk '$0 == "agentops-check" && !seen++ { print NR - 1 }')
+    [ -n "$at" ] || return 0
+    source_k patch deployment agentops-worker --type=json -p "[
+      {\"op\":\"test\",\"path\":\"/metadata/managedFields/$at/manager\",\"value\":\"agentops-check\"},
+      {\"op\":\"remove\",\"path\":\"/metadata/managedFields/$at\"}]" >/dev/null 2>&1 && return 0
+    sleep 0.2
+  done
+  fail "could not let go of the worker count in the source"
 }
 cleanup() {
   status=$?
@@ -161,7 +168,7 @@ k port-forward svc/agentops-web "$port:80" >/dev/null 2>&1 &
 forward=$!
 new_site=http://127.0.0.1:$port
 new_api() { curl -sf --max-time 10 "$@"; }
-for _ in $(seq 60); do new_api $new_site/api/health/ready >/dev/null && break; sleep 0.5; done
+for _ in $(seq 60); do new_api $new_site/api/health/ready | grep -q '"status":"ok"' && break; sleep 0.5; done
 
 new_api "$new_site/api/runs/$finished" | grep -q '"status":"succeeded"' || fail "the finished run is not readable"
 wait_status $new_site/api new_api "$paused" awaiting_approval

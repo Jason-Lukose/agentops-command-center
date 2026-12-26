@@ -23,6 +23,6 @@ helm --kube-context kind-agentops install ext chart -n agentops-ext \
 [ -z "$(k -n agentops-ext get statefulset,pvc -o name)" ] || fail "bundled databases were created"
 k -n agentops-ext port-forward svc/ext-web 3100:80 >/dev/null 2>&1 &
 forward=$!
-for _ in $(seq 40); do curl -sf http://127.0.0.1:3100/api/health/ready >/dev/null && break; sleep 0.25; done
+for _ in $(seq 40); do curl -sf http://127.0.0.1:3100/api/health/ready | grep -q '"status":"ok"' && break; sleep 0.25; done
 ../app/scripts/drive-workflow.sh http://127.0.0.1:3100/api || fail "workflow"
 echo "ok: a workflow succeeds with external PostgreSQL and Redis (K-07)"
