@@ -51,3 +51,31 @@ describe("executeRun — run for an unknown id", () => {
     ).resolves.toBeUndefined();
   });
 });
+
+describe("executeRun — worker died after saving a failed step", () => {
+  it("fails the run instead of reporting success", async () => {
+    const run = makeRun({ status: "running" });
+    const steps = [0, 1].map((position) => ({
+      id: `step_${position}`,
+      workflowId: "wf_1",
+      position,
+      type: "transform" as const,
+      name: `step ${position}`,
+      config: {},
+    }));
+    const { prisma, runs, stepExecutions } = createFakePrisma({ id: "wf_1", steps }, run);
+    await prisma.stepExecution.createMany({
+      data: [
+        { runId: run.id, stepId: "step_0", position: 0, status: "failed" },
+        { runId: run.id, stepId: "step_1", position: 1, status: "pending" },
+      ],
+    });
+    const [failedStep] = stepExecutions.values();
+    failedStep.errorMessage = "boom";
+
+    await executeRun(run.id, { prisma: prisma as unknown as PrismaClient, provider: okProvider });
+
+    expect(runs.get(run.id)).toMatchObject({ status: "failed", errorMessage: "boom" });
+    expect([...stepExecutions.values()].map((e) => e.status)).toEqual(["failed", "skipped"]);
+  });
+});
