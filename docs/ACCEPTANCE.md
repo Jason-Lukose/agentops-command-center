@@ -27,7 +27,7 @@ SHOULD and COULD items are listed too, for a complete picture.
 | K-19 | Backup restored into a fresh cluster | 3 | `deploy/check-restore.sh` | **Passed** [2026-12-25](results/2026-12-25-milestone-3.md) |
 | K-20 | CI lints, installs, and smoke-tests the chart | 2 | CI job `install test` | **Passed** 2026-12-25, [CI run](https://github.com/Jason-Lukose/agentops-command-center/actions/runs/51888687796) |
 | K-21 | Image scanning with a decision per finding | 5 | `app/scripts/check-vulnerabilities.sh`, also in CI; [VULNERABILITIES.md](VULNERABILITIES.md) | **Passed** [2026-12-26](results/2026-12-26-milestone-5.md) |
-| K-22 | Published chart, bill of materials, signed images (SHOULD) | 5 | `.github/workflows/release.yml`; `deploy/release.sh` against a local registry | Rehearsed locally [2026-12-26](results/2026-12-26-milestone-5.md). **Not published**: needs a release tag |
+| K-22 | Published chart, bill of materials, signed images (SHOULD) | 5 | `.github/workflows/release.yml`; `deploy/release.sh` against a local registry | **Passed** 2026-12-26: [0.1.0 published](results/2026-12-26-release-0.1.0.md) |
 | K-23 | Offline bundle installed without internet (COULD) | 5 | `deploy/check-offline.sh` | **Passed** [2026-12-26](results/2026-12-26-milestone-5.md) |
 | K-24 | INSTALL.md | 2 | Manual: every command in the guide run on an empty cluster | **Passed** [2026-12-25](results/2026-12-25-milestone-2.md) |
 | K-25 | RUNBOOK.md | 4 | `deploy/check-runbook.sh`: injects each fault, waits for its alert, applies the fix, starts a new run | **Passed** [2026-12-26](results/2026-12-26-milestone-4.md) |

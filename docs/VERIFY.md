@@ -1,6 +1,6 @@
 # Verify a release before you install it
 
-**No release has been published yet.** These commands describe what a release tag will publish. The same steps have run only against a local test registry, signed with a temporary key.
+The current release is **0.1.0**, published on 2026-12-26 by [this run](https://github.com/Jason-Lukose/agentops-command-center/actions/runs/51974687577). You need no account to download or verify it.
 
 Each release has three images and the chart in GitHub's container registry, signed with [cosign](https://docs.sigstore.dev/) by the release workflow. There is no signing key to distribute or to steal: the signature names the workflow and tag that made it. You need cosign 3, `helm`, `docker`, and `jq`.
 
@@ -19,10 +19,11 @@ export SIGNER=(
 cosign verify "${SIGNER[@]}" $REGISTRY/charts/agentops:$VERSION
 ```
 
-Success prints the checks performed and exits 0. Anything else exits non-zero: do not install. Note the digest in the output, then pull exactly that:
+Success prints the checks performed and exits 0. Anything else exits non-zero: do not install. Note the digest in the output, then pull exactly that. Helm puts the digest in the file name, so rename it:
 
 ```bash
 helm pull oci://$REGISTRY/charts/agentops@sha256:<digest from above>
+mv agentops@sha256-*.tgz agentops-$VERSION.tgz
 ```
 
 ## 2. The images
@@ -76,6 +77,8 @@ Publishing is public, and signatures are recorded in a public log that cannot be
 1. Set `version` and `appVersion` in `deploy/chart/Chart.yaml`, and merge.
 2. Rehearse: `KEEP=1 COSIGN=$(command -v cosign) deploy/release.sh rehearse && deploy/release.sh install-test`.
 3. `git tag v0.1.0 && git push origin v0.1.0`.
-4. After the first release only: GitHub creates new packages as private. In the settings of `agentops-web`, `agentops-worker`, `agentops-migrate`, and `charts/agentops`, change the visibility to public.
+4. Follow this guide from a computer that is not logged in to the registry. In a public repository, the packages were public from the start.
+
+The first push of a **new** image name can fail with `denied`, because both architectures try to create the package at once. Re-run one failed build job on its own, then **Re-run failed jobs**.
 
 A published version is never overwritten. If a run fails, choose **Re-run failed jobs**, which continues where it stopped. If the chart was already pushed and the fix needs a code change, use a new version.

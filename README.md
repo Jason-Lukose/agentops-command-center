@@ -84,7 +84,6 @@ The AI provider errors are the mock's, which fails some calls on purpose to exer
 - **The bundled databases are for demos.** One pod each, no failover. Use your own for anything real.
 - **Rollback is safe for one version back.** Going further needs a backup.
 - **Tested on one-node clusters with the mock provider.** Not on multi-node clusters, large databases, or a paid AI provider in Kubernetes.
-- **No release is published yet.** The signed release process has only been rehearsed against a local registry.
 - **Nobody outside the project has installed it yet** using only INSTALL.md.
 
 ## Cost

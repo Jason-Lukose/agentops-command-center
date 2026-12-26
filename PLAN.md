@@ -1,7 +1,7 @@
 # PLAN: AgentOps on Kubernetes
 
 Source: `PROJECT_REQUIREMENTS.md`, "Rules for every project" and Project 2.
-Status: **All five milestones built, each in its own pull request (1 to 5), 2026-12-26.** Still open: the first published release (5.2), the videos (5.4), and an install by someone else. The design quizzes are deferred to the end, also at Jason's request.
+Status: **All five milestones built, each in its own pull request (1 to 5), 2026-12-26.** Release 0.1.0 is published (5.2). Still open: the videos (5.4) and an install by someone else. The design quizzes are deferred to the end, also at Jason's request.
 Researched 2026-12-25.
 
 ## Decisions made by Jason (2026-12-25)
