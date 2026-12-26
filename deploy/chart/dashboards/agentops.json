@@ -16,7 +16,7 @@
     {
       "type": "link",
       "title": "Runbook",
-      "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md",
+      "url": "__RUNBOOK__",
       "targetBlank": true,
       "icon": "doc"
     }
@@ -40,7 +40,7 @@
       "links": [
         {
           "title": "Runbook: LLM provider failing",
-          "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md#llm-provider-failing",
+          "url": "__RUNBOOK__#llm-provider-failing",
           "targetBlank": true
         }
       ],
@@ -112,12 +112,12 @@
       "links": [
         {
           "title": "Runbook: pods not starting",
-          "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md#pods-not-starting",
+          "url": "__RUNBOOK__#pods-not-starting",
           "targetBlank": true
         },
         {
           "title": "Runbook: a failed migration",
-          "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md#a-failed-migration",
+          "url": "__RUNBOOK__#a-failed-migration",
           "targetBlank": true
         }
       ],
@@ -183,12 +183,12 @@
       "links": [
         {
           "title": "Runbook: database unavailable",
-          "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md#database-unavailable",
+          "url": "__RUNBOOK__#database-unavailable",
           "targetBlank": true
         },
         {
           "title": "Runbook: Redis down or full",
-          "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md#redis-full",
+          "url": "__RUNBOOK__#redis-full",
           "targetBlank": true
         }
       ],
@@ -267,7 +267,7 @@
       "links": [
         {
           "title": "Runbook: a stuck queue",
-          "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md#a-stuck-queue",
+          "url": "__RUNBOOK__#a-stuck-queue",
           "targetBlank": true
         }
       ],
@@ -318,7 +318,7 @@
       "links": [
         {
           "title": "Runbook: LLM provider failing",
-          "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md#llm-provider-failing",
+          "url": "__RUNBOOK__#llm-provider-failing",
           "targetBlank": true
         }
       ],
@@ -377,7 +377,7 @@
       "links": [
         {
           "title": "Runbook: a stuck queue",
-          "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md#a-stuck-queue",
+          "url": "__RUNBOOK__#a-stuck-queue",
           "targetBlank": true
         }
       ],
@@ -437,7 +437,7 @@
       "links": [
         {
           "title": "Runbook: LLM provider failing",
-          "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md#llm-provider-failing",
+          "url": "__RUNBOOK__#llm-provider-failing",
           "targetBlank": true
         }
       ],
@@ -488,7 +488,7 @@
       "links": [
         {
           "title": "Runbook: Redis full",
-          "url": "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md#redis-full",
+          "url": "__RUNBOOK__#redis-full",
           "targetBlank": true
         }
       ],

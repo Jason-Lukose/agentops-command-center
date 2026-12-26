@@ -77,8 +77,11 @@ monitoring:
   # ConfigMap, for an operator that only picks up labelled objects. For
   # kube-prometheus-stack that is usually {release: <its release name>}.
   labels: {}
+  # Where the links in alerts and on the dashboard go. If your engineers cannot
+  # reach GitHub, host a copy of docs/RUNBOOK.md and put its address here.
+  runbookUrl: https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md
 
-# Needs KEDA 2.x in the cluster. KEDA sets the number of workers from the number
+# Needs KEDA 2.17 or newer in the cluster. KEDA sets the number of workers from the number
 # of unfinished jobs, which it reads from the web pods. worker.replicas is then
 # ignored. Before turning this on or off on a running release, read the note on
 # replicas in deploy/monitoring-up.sh, or the worker count drops to 1 for a moment.

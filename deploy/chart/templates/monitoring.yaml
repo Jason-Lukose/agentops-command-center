@@ -37,6 +37,7 @@ metadata:
 data:
   {{ .Release.Namespace }}-{{ .Release.Name }}.json: |
     {{- .Files.Get "dashboards/agentops.json"
+        | replace "__RUNBOOK__" .Values.monitoring.runbookUrl
         | replace "__UID__" (printf "%s/%s" .Release.Namespace .Release.Name | sha256sum | trunc 16 | printf "agentops-%s")
         | replace "__NAMESPACE__" .Release.Namespace
         | replace "__RELEASE__" .Release.Name | nindent 4 }}

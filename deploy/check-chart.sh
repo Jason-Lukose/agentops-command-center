@@ -64,6 +64,8 @@ render "${on[@]}" --show-only templates/worker.yaml | grep -q 'replicas:' && fai
 grep -A3 'backendRefs:' <<<"$out" | grep -q 'metrics\|9464' && fail "the gateway routes to the metrics Service"
 render "${on[@]}" --show-only templates/monitoring.yaml | sed -n '/\.json: |/,/^---/p' | sed '1d; /^---/d; s/^    //' |
   jq -e '.panels | length >= 7' >/dev/null || fail "the dashboard is not valid JSON"
+[ "$(render "${on[@]}" --set monitoring.runbookUrl=https://wiki.example.com/r | grep -c 'https://wiki.example.com/r')" -ge 17 ] || fail "monitoring.runbookUrl is not used in alerts and dashboard"
+render "${on[@]}" --set monitoring.runbookUrl=https://wiki.example.com/r | grep -q 'RUNBOOK.md' && fail "a runbook link ignores monitoring.runbookUrl"
 echo "ok: with both on they render, the labels are applied, and the gateway still serves only the app"
 
 count=0
@@ -75,6 +77,7 @@ done <<'EOF'
 /monitoring/enabled monitoring.enabled=yes
 interval monitoring.interval=1s
 /monitoring/labels monitoring.labels.tier=1
+/monitoring/runbookUrl monitoring.runbookUrl=runbook
 /autoscaling/minReplicas autoscaling.minReplicas=0
 /autoscaling/maxReplicas autoscaling.maxReplicas=1
 /autoscaling/targetJobsPerWorker autoscaling.targetJobsPerWorker=0

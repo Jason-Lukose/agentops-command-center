@@ -42,6 +42,12 @@ Define this once per shell. The Redis commands below use it (bundled Redis only;
 rcli() { kubectl -n agentops exec agentops-redis-0 -- redis-cli "$@"; }
 ```
 
+The `helm upgrade` commands use `CHART`, the chart this release was installed from, **in the same version**. That is `deploy/chart`, or the downloaded file of a published release, such as `agentops-0.1.0.tgz`. The wrong one can name images that do not exist. `helm list -n agentops` shows the version.
+
+```bash
+CHART=deploy/chart
+```
+
 ## Pods not starting
 
 **Alert:** `AgentOpsPodsNotStarting`. It also fires when no web or no worker pod answers Prometheus.
@@ -78,6 +84,8 @@ Take the last revision that worked. It is not always the previous one. An upgrad
 helm history agentops -n agentops
 helm rollback agentops REVISION -n agentops --wait
 ```
+
+**If the upgrade you are undoing turned autoscaling on,** add `--force-conflicts`. Without it, Helm stops with a conflict on `.spec.replicas` once workers have been added. If that already happened, run it again with the flag, then remove the leftover autoscaler: `kubectl -n agentops delete scaledobject agentops-worker`.
 
 A rollback does not undo database changes. That is safe for one version back. See [OPERATIONS.md](OPERATIONS.md#roll-back-a-bad-release).
 
@@ -251,7 +259,7 @@ kubectl -n agentops exec agentops-redis-0 -- sh -c "redis-cli --scan --pattern '
 **The queue itself is too big.** Raise the limit. Redis keeps its data through the restart. Keep `maxMemoryMb` at or below half the memory limit.
 
 ```bash
-helm upgrade agentops deploy/chart -n agentops --reset-then-reuse-values \
+helm upgrade agentops "$CHART" -n agentops --reset-then-reuse-values \
   --set redis.maxMemoryMb=384,redis.resources.limits.memory=768Mi --wait
 ```
 
@@ -354,7 +362,7 @@ kubectl -n agentops rollout restart deployment agentops-web agentops-worker
 **Move to another provider.** Put its key in the Secret first. A new provider can cost money and receives your run data, so get the owner's agreement.
 
 ```bash
-helm upgrade agentops deploy/chart -n agentops --reset-then-reuse-values \
+helm upgrade agentops "$CHART" -n agentops --reset-then-reuse-values \
   --set provider.mode=live,provider.baseUrl=https://llm.example.com/v1,provider.model=MODEL_NAME --wait
 ```
 

@@ -692,11 +692,16 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "runbookUrl": {
+          "type": "string",
+          "pattern": "^https?://[^\\s#]+$"
         }
       },
       "required": [
         "enabled",
-        "labels"
+        "labels",
+        "runbookUrl"
       ]
     },
     "autoscaling": {

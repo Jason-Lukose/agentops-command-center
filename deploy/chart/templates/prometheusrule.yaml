@@ -8,7 +8,7 @@
 {{- $job := printf `namespace="%s",job_name="%s-migrate"` $ns $r }}
 {{- /* At least twice the longest a step may take, so a slow step is not "stuck". */}}
 {{- $window := printf "%ds" (max 120 (mul 2 .Values.limits.stepTimeoutSeconds)) }}
-{{- $runbook := "https://github.com/Jason-Lukose/agentops-command-center/blob/main/docs/RUNBOOK.md" }}
+{{- $runbook := .Values.monitoring.runbookUrl }}
 {{- $workersExpected := or .Values.autoscaling.enabled (gt (int .Values.worker.replicas) 0) }}
 # PodsNotStarting and MigrationFailed read kube-state-metrics. Without it they
 # stay silent, except that missing web or worker pods are still noticed.

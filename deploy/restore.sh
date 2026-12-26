@@ -68,8 +68,14 @@ refuse_if_used() {
 paused=
 pause_autoscaling() {
   local state
-  state=$(k get scaledobject.keda.sh "$release-worker" -o json 2>/dev/null |
-    jq -r '.metadata.annotations["autoscaling.keda.sh/paused"] // "no"') || return 0 # No KEDA here.
+  if ! state=$(k get scaledobject.keda.sh "$release-worker" -o name 2>&1); then
+    case $state in
+      *NotFound* | *"doesn't have a resource type"*) return 0 ;; # No autoscaling here.
+      *) fail "cannot tell whether autoscaling is on, and it would restart the workers: $state" ;;
+    esac
+  fi
+  state=$(k get scaledobject.keda.sh "$release-worker" -o json |
+    jq -r '.metadata.annotations["autoscaling.keda.sh/paused"] // "no"')
   [ "$state" = no ] || return 0
   k annotate scaledobject.keda.sh "$release-worker" autoscaling.keda.sh/paused=true >/dev/null
   paused=1

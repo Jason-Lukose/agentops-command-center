@@ -37,7 +37,7 @@ alert_of() {
 
 current=
 restore() {
-  [ -z "$current" ] || { echo "restoring after $current"; "faults/$current.sh" restore; current=; }
+  [ -z "$current" ] || { echo "restoring after $current"; "faults/$current.sh" restore && current=; }
 }
 clean_up() {
   local rc=$?
