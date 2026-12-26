@@ -121,3 +121,11 @@ Not wrapped in the error envelope, and not logged.
 - Web `GET /api/health/ready`: 200 with `ok` or `degraded` (Redis unreachable), 503 `unavailable` (PostgreSQL unreachable).
 - Worker `GET :8081/health/ready`: 200 `ok`, or 503 if PostgreSQL or Redis is unreachable.
 - Ready responses include `checks: { postgres, redis }`, each `ok` or `unreachable`.
+
+## Metrics endpoints
+
+Prometheus text on internal ports only. The public port and the gateway never serve them.
+
+- Web `GET :9464/metrics` (`METRICS_PORT`): dependency, queue, and Redis memory gauges, read at each request. A value that cannot be read is left out.
+- Worker `GET :8081/metrics`: counters and a histogram for runs, steps, retries, LLM requests, and recoveries.
+- The names are listed in [PLAN.md](../PLAN.md#shared-names).

@@ -1,6 +1,7 @@
 # Three images from one build: --target web, worker, or migrate.
 # Pinned by digest, because a tag can be moved to different content.
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
+# Alpine, because the Debian image carried high findings with no fix (docs/VULNERABILITIES.md).
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -19,6 +20,9 @@ RUN node -e "const p=require('./package.json'),keep=['prisma','@prisma/config','
 
 FROM base AS runtime
 ENV NODE_ENV=production
+# The base image has a BusyBox with a high finding (CVE-2026-124747) and a fixed
+# package. A version floor, so a later base never gets downgraded.
+RUN apk add --no-cache 'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' 'ssl_client>=1.38.0-r12'
 # The app never needs npm, and leaving it out removes its packages from scans.
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /opt/yarn* /usr/local/bin/yarn*
 # A number, not a name: Kubernetes runAsNonRoot can only verify a number.

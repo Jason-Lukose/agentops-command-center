@@ -26,7 +26,7 @@ Each worker pod runs one workflow at a time. Add worker replicas to run more at 
 
 ## 1. Build and push the images
 
-No images are published yet, so build them into a registry your cluster can pull from. If your cluster's processors differ from your computer's, add `--platform linux/amd64` (or `linux/arm64`).
+Build them into a registry your cluster can pull from. For a published release, skip this step and follow [VERIFY.md](VERIFY.md), which downloads the chart as a file and checks the signatures. That chart already names every image by digest. For a cluster without internet access, use the [offline bundle](../deploy/offline/README.md). If your cluster's processors differ from your computer's, add `--platform linux/amd64` (or `linux/arm64`).
 
 ```bash
 export REGISTRY=registry.example.com/agentops
@@ -88,7 +88,7 @@ SHA-1 is the only format Envoy Gateway accepts here, and it is weak if the Secre
 
 ## 4. Write your values file
 
-Save as `my-values.yaml`. Every setting is explained in [`deploy/chart/values.yaml`](../deploy/chart/values.yaml). Never put a password in this file.
+Save as `my-values.yaml`. Every setting is explained in [`deploy/chart/values.yaml`](../deploy/chart/values.yaml). Never put a password in this file. For a published release, leave out `images`.
 
 ```yaml
 existingSecret: agentops-secrets
@@ -127,8 +127,11 @@ provider: { mode: live, baseUrl: https://llm.example.com/v1, model: model-name }
 
 ## 5. Install
 
+`CHART` is the chart to install: `deploy/chart` if you built the images, or the file you downloaded for a published release, such as `agentops-0.1.0.tgz`.
+
 ```bash
-helm upgrade --install agentops deploy/chart -n agentops -f my-values.yaml --wait --timeout 15m
+CHART=deploy/chart
+helm upgrade --install agentops "$CHART" -n agentops -f my-values.yaml --wait --timeout 15m
 ```
 
 Most of the time goes to downloading images. If it times out or fails, fix the cause and run the same command again. It continues where it stopped.
@@ -158,7 +161,7 @@ monitoring:
 
 You get a Grafana dashboard and seven alerts. Each alert links to its entry in [RUNBOOK.md](RUNBOOK.md). Sending alerts to a person is up to your Alertmanager.
 
-**Autoscaling** needs KEDA 2.x. On a **running** release, first hand over the current worker count, or Kubernetes drops to one worker until KEDA reacts:
+**Autoscaling** needs KEDA 2.17 or newer. Tested with 2.21. On a **running** release, first hand over the current worker count, or Kubernetes drops to one worker until KEDA reacts:
 
 ```bash
 WORKERS=$(kubectl -n agentops get deployment agentops-worker -o jsonpath='{.spec.replicas}')

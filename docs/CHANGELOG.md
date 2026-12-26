@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+- 2026-12-26 [fix] `restore.sh` could stop halfway, with web scaled down, if Kubernetes updated a deployment at the wrong moment (B11). Two install checks no longer fail by chance: they wait for every web pod to reach Redis, and allow one retry when the mock provider fails a run on purpose.
+- 2026-12-26 [feat] Kubernetes Milestone 5, ship (tasks 5.1 to 5.4 in `PLAN.md`): Alpine images, vulnerability scan with a decision for each finding, signed release workflow with software bills of materials, offline install bundle, and a README, case study, and demo script (ADR 0010).
+- 2026-12-26 [feat] Kubernetes Milestone 4, prove (tasks 4.1 to 4.6 in `PLAN.md`): metrics, alerts, a Grafana dashboard, worker autoscaling with KEDA, a runbook tested by injecting each fault, and one failure exercise with its root-cause analysis (ADR 0009).
+- 2026-12-26 [fix] A worker error no longer overwrites a run that has already finished or been cancelled.
 - 2026-12-25 [feat] Kubernetes Milestone 3, operate (tasks 3.1 to 3.6 in `PLAN.md`): workers queue lost runs again, migrations the previous version cannot run with are refused, backup and restore scripts, checks for upgrade, rollback, and restore under load, and `docs/OPERATIONS.md`.
 - 2026-12-25 [fix] A run whose step had failed could be reported as succeeded if its worker died before marking the run failed.
 - 2026-12-25 [feat] Kubernetes Milestone 2, install (tasks 2.1 to 2.7 in `PLAN.md`): Helm chart with a values schema, bundled or external databases, HTTPS and optional login through Gateway API, network policies, a migration job with its own image, a one-command local cluster, install checks for CI, and `docs/INSTALL.md`.
