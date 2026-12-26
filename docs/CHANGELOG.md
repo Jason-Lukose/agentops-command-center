@@ -7,6 +7,8 @@
 
 ## Unreleased
 
+- 2026-12-25 [feat] Kubernetes Milestone 3, operate (tasks 3.1 to 3.6 in `PLAN.md`): workers queue lost runs again, migrations the previous version cannot run with are refused, backup and restore scripts, checks for upgrade, rollback, and restore under load, and `docs/OPERATIONS.md`.
+- 2026-12-25 [fix] A run whose step had failed could be reported as succeeded if its worker died before marking the run failed.
 - 2026-12-25 [feat] Kubernetes Milestone 2, install (tasks 2.1 to 2.7 in `PLAN.md`): Helm chart with a values schema, bundled or external databases, HTTPS and optional login through Gateway API, network policies, a migration job with its own image, a one-command local cluster, install checks for CI, and `docs/INSTALL.md`.
 - 2026-12-25 [fix] A run whose worker was killed could wait an extra 30 seconds or more, because BullMQ sometimes skips a check for dead workers. The worker now checks every 10 seconds (ADR 0002).
 
