@@ -1,6 +1,7 @@
 import { Redis } from "ioredis";
 import { prisma } from "./db";
 import { log } from "./logger";
+import { runRecoveries, runsFinished } from "./metrics";
 import { getRedisConnection, getRunsQueue, type RunJobData } from "./queue";
 import { executionLatencyMs } from "./runner";
 
@@ -101,6 +102,7 @@ async function recover(redis: Redis, runId: string): Promise<void> {
     { runId },
     { jobId: `recover-${runId}-${attempt}`, removeOnComplete: 100, removeOnFail: 100 },
   );
+  runRecoveries.inc();
   // Counted after the add, so a failed add does not use up an attempt.
   await redis.multi().incr(countKey(runId)).pexpire(countKey(runId), COUNT_TTL_MS).exec();
   log.warn("run had no job; queued it again", { runId, attempt });
@@ -128,7 +130,9 @@ async function giveUp(runId: string): Promise<void> {
     await tx.stepExecution.updateMany({ where: { runId, status: "pending" }, data: { status: "skipped" } });
     return true;
   });
-  if (failed) log.error("gave up recovering run", { runId, status: "failed", attempt: MAX_RECOVERIES });
+  if (!failed) return;
+  runsFinished.inc({ status: "failed" });
+  log.error("gave up recovering run", { runId, status: "failed", attempt: MAX_RECOVERIES });
 }
 
 const STOP_WAIT_MS = 5_000;

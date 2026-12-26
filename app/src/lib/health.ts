@@ -5,7 +5,7 @@ export type CheckResult = "ok" | "unreachable";
 
 const POSTGRES_TIMEOUT_MS = 2_000;
 
-async function checkPostgres(): Promise<CheckResult> {
+export async function checkPostgres(): Promise<CheckResult> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<CheckResult>((resolve) => {
     timer = setTimeout(() => resolve("unreachable"), POSTGRES_TIMEOUT_MS);

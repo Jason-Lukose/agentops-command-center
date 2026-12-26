@@ -31,6 +31,7 @@ vi.mock("ioredis", () => ({
   },
 }));
 
+import { workerRegistry } from "../metrics";
 import { MAX_RECOVERIES, startRecovery, sweep } from "../recovery";
 
 /** The few Redis commands the sweep uses. unlock() stands in for the lock expiring. */
@@ -138,6 +139,18 @@ describe("sweep", () => {
     await look();
     expect(queue.add).toHaveBeenCalledTimes(1);
     expect(queue.add.mock.calls[0][1]).toEqual({ runId: "run_1200" });
+  });
+
+  it("counts each recovery, and a run given up on once", async () => {
+    workerRegistry.resetMetrics();
+    for (let i = 0; i < MAX_RECOVERIES * 2 + 2; i++) await look();
+    db.run.updateMany.mockResolvedValue({ count: 0 }); // Already failed.
+    await look();
+    await look();
+
+    const text = await workerRegistry.metrics();
+    expect(text).toContain(`agentops_run_recoveries_total ${MAX_RECOVERIES}\n`);
+    expect(text).toContain('agentops_runs_finished_total{status="failed"} 1\n');
   });
 
   it("does not count an attempt when queueing fails", async () => {

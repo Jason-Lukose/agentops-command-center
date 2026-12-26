@@ -41,14 +41,12 @@ describe("queue connection", () => {
   it("does not open a new Redis connection for every enqueue in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
     const admin = new Redis(redisUrl);
-    const connections = async () =>
-      String(await admin.client("LIST"))
-        .trim()
-        .split("\n").length;
-
+    // Only this file's Redis database: other test files connect to theirs at any time.
+    const connections = async () => (String(await admin.client("LIST")).match(/ db=1 /g) ?? []).length;
     await enqueueRun("warm-up");
     const before = await connections();
     for (let i = 0; i < 50; i++) await enqueueRun(`run-${i}`);
+    expect(before).toBeGreaterThan(0);
     expect((await connections()) - before).toBe(0);
 
     await admin.quit();
