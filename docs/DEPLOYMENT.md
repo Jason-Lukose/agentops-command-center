@@ -1,5 +1,7 @@
 # Deployment
 
+> To install on Kubernetes, see [INSTALL.md](INSTALL.md). This page covers running on one computer.
+
 > MVP is **local-first only**. Public deployment and paid services are human checkpoints — NOT done here.
 
 ## Target
