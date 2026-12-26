@@ -71,6 +71,10 @@ export function workerHarness(redisDb: number) {
     loadRun,
     finished: async (id: string) => (await loadRun(id)).status === "succeeded",
 
+    /** Saved but not queued, as if the web process died in between. */
+    createRun: (status: "queued" | "awaiting_approval" = "queued") =>
+      prisma.run.create({ data: { workflowId, status } }),
+
     async startRun() {
       const run = await prisma.run.create({ data: { workflowId } });
       await enqueueRun(run.id);
@@ -82,6 +86,7 @@ export function workerHarness(redisDb: number) {
         env: {
           ...process.env,
           ...testEnv,
+          DATABASE_URL: process.env.DATABASE_URL, // This test file's own database.
           REDIS_URL: redisUrl,
           PROVIDER_MODE: "live",
           LLM_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,

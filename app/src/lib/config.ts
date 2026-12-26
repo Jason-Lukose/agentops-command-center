@@ -34,6 +34,7 @@ const base = {
   STEP_TIMEOUT_SECONDS: positiveInteger,
   LLM_MAX_OUTPUT_TOKENS: positiveInteger,
   WORKER_HEALTH_PORT: positiveInteger,
+  RECOVERY_INTERVAL_MS: positiveInteger,
 };
 
 const configSchema = z.discriminatedUnion(

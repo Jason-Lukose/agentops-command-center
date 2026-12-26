@@ -46,10 +46,13 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
   try {
     await enqueueRun(run.id);
   } catch (err) {
-    // The run row exists but couldn't be enqueued — surface this clearly
-    // rather than silently leaving it stuck in "queued" forever.
+    // The run row exists but couldn't be enqueued. Say so; the worker's
+    // recovery sweep (lib/recovery.ts) will queue it later.
     log.error("failed to enqueue run", { runId: run.id, err });
-    throw new ApiError("internal_error", "Run created but failed to enqueue for execution");
+    throw new ApiError(
+      "internal_error",
+      "Run created but not yet queued; a worker will queue it automatically",
+    );
   }
 
   const body: RunCreateResponse = { run };

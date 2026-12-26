@@ -7,6 +7,7 @@ export default defineConfig({
   test: {
     include: ["integration/**/*.itest.ts"],
     globalSetup: "./integration/globalSetup.ts",
+    setupFiles: "./integration/database.ts",
     testTimeout: 40_000,
     hookTimeout: 40_000,
     env: testEnv,

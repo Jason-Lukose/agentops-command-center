@@ -6,6 +6,7 @@ import { log, withLogContext } from "../lib/logger";
 import { executeRun, type RunOutcome } from "../lib/runner";
 import { validateConfigOrExit } from "../lib/config";
 import { stepTimeoutMs } from "../lib/limits";
+import { startRecovery } from "../lib/recovery";
 import { startHealthServer } from "./healthServer";
 
 validateConfigOrExit();
@@ -69,6 +70,9 @@ worker.on("error", (err) => log.error("worker connection error", { err }));
 
 startHealthServer(Number(process.env.WORKER_HEALTH_PORT || 8081));
 
+// Queues runs again when PostgreSQL says they are unfinished but no job exists.
+const stopRecovery = startRecovery();
+
 log.info("worker started");
 
 // If a step ignores its time limit, exit anyway. BullMQ then treats the job as
@@ -84,7 +88,9 @@ async function shutdown(signal: string) {
     process.exit(1);
   }, FORCE_EXIT_MS).unref();
 
+  const recoveryStopped = stopRecovery(); // At once, so no new sweep starts.
   await worker.close(); // Takes no new jobs and waits for the current one.
+  await recoveryStopped;
   await prisma.$disconnect();
   process.exit(0);
 }

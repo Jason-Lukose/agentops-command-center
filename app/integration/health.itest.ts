@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { outageProxy, selectRedisDb, testEnv, type OutageProxy } from "./env";
+import { outageProxy, selectRedisDb, type OutageProxy } from "./env";
 import { waitFor, workerHarness } from "./workerHarness";
 
 const REDIS_DB = 4;
@@ -12,7 +12,7 @@ let live: () => Response;
 let ready: () => Promise<Response>;
 
 beforeAll(async () => {
-  postgres = await outageProxy(testEnv.DATABASE_URL);
+  postgres = await outageProxy(process.env.DATABASE_URL!);
   redis = await outageProxy(selectRedisDb(REDIS_DB));
   await redis.down(); // The first test starts both processes without Redis.
   process.env.DATABASE_URL = postgres.url;
