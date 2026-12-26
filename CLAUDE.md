@@ -4,9 +4,9 @@
 For platform engineers who must run AI workflow software inside their own environment. It makes the existing AgentOps Command Center installable, upgradeable, and recoverable on any Kubernetes cluster.
 
 ## Current status
-Milestone: all five built and passing locally, 2026-12-26
+Milestone: all five built and in pull requests 1 to 5, merged in that order, 2026-12-26
 Done: every task in `PLAN.md`, except publishing the first release (5.2) and recording the demo (5.4)
-Next: push Milestones 4 and 5 and tag `v0.1.0`, each only with Jason's OK. A tag publishes images for good
+Next: tag `v0.1.0`, only with Jason's OK. A tag publishes images for good
 Only Jason can do: the demo and the upgrade, rollback, and restore videos, an install by someone else, and debugging a failing pod live
 Deferred by Jason: the design quizzes for each milestone, until the end
 Known issues: steps can repeat after a crash (ADRs 0002 and 0007). A failed migration can be half applied (`docs/OPERATIONS.md`)

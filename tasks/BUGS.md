@@ -16,6 +16,12 @@ Severity: HIGH = wrong results / data loss / crash / security. MEDIUM = broken e
 
 ## Open
 
+### B11 — restore.sh can stop halfway with web scaled to 0 [HIGH] — FIXED 2026-12-26
+Repro: found by the install test on GitHub. Locally, `set_replicas` failed 3 of 20 times while other owners of the same Deployment were being updated.
+Root cause: it removes its own `managedFields` entry by position. An update between the read and the patch moves the entry, the patch's `test` refuses, and `set -e` ends the restore. No data was lost: it stopped before the database was touched, and the cleanup started the pods again.
+Fix: read the position again and retry, up to 20 times (`deploy/restore.sh`, `deploy/check-restore.sh`): 0 of 20 failed under the same updates · Regression test: `deploy/check-restore.sh` restores over running pods, but cannot force the race
+Attempts: 1
+
 ### B5 — Non-retryable eval steps make the happy path probabilistically fail [HIGH] — FIXED 2026-07-12 (reopened then closed; verified live ship re-review)
 Repro (live, ship-verification): 6 consecutive triage run→approve loops = 2 FAILED at the final eval step (position 5, rubric), `retryCount=0`, "Mock provider transient failure: upstream timeout". Expected ~1−0.92^3 ≈ 22% (rubric = 1 mock-provider call per criterion; seed has 3). The demo's money-shot step fails ~1 in 5, live, in front of the viewer.
 Root cause: the prior "fix" only added isRetryable("eval") (executors/index.ts:20). That branch is unreachable: eval.executor.ts:29-35 catches EVERY error (incl. ProviderTransientError) and returns {status:"failed"} instead of rethrowing, so the runner's retry loop (runner.ts:130-132, which retries only on a *thrown* ProviderTransientError) never fires. Contrast llmPrompt.executor.ts:53-56 which rethrows (why position-3 llm_prompt succeeded with retryCount=1 in the same failed run). evaluateRubric (rubric.ts:58) also doesn't catch provider errors.

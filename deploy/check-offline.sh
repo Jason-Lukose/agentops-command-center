@@ -8,6 +8,8 @@
 # only those. It never touches your kubectl context. KEEP=1 leaves them running.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=test/ready.sh
+source deploy/test/ready.sh
 
 cluster=agentops-offline
 node=$cluster-control-plane
@@ -85,6 +87,7 @@ printf '[host."http://%s:5000"]\n' "$registry_ip" |
   docker exec -i $node cp /dev/stdin /etc/containerd/certs.d/registry.offline:5000/hosts.toml
 
 k() { kubectl --kubeconfig "$config" "$@"; }
+app() { k -n agentops "$@"; }
 
 # The probes use an image the node already has, so nothing has to be pulled.
 probe_image=$(docker exec $node crictl images -o json |
@@ -181,6 +184,7 @@ k delete pod late --wait=false >/dev/null
 
 echo "== running a workflow"
 for _ in $(seq 120); do curl -sf -K "$tmp/curl.conf" $site/api/health/ready >/dev/null && break; sleep 0.5; done
+web_ready app || fail "a web pod cannot reach a database"
 app/scripts/drive-workflow.sh $site/api -K "$tmp/curl.conf" || fail "workflow in the offline cluster"
 
 # Nothing may have come from anywhere but the registry beside the cluster.

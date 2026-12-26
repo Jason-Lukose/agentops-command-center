@@ -56,7 +56,7 @@ SHOULD and COULD items are listed too, for a complete picture.
 
 | Item | Status |
 |---|---|
-| All original tests still pass, and the install test passes in CI | Done for Milestones 1 to 3, [CI run](https://github.com/Jason-Lukose/agentops-command-center/actions/runs/51899415175). Milestones 4 and 5 need a push |
+| All original tests still pass, and the install test passes in CI | Runs on every pull request and on [`main`](https://github.com/Jason-Lukose/agentops-command-center/actions/workflows/ci.yml?query=branch%3Amain) |
 | Someone else installs it using only `INSTALL.md` | **Open** |
 | Upgrade, rollback, and restore shown on video | **Open** |
 | Jason can debug a failing pod live | **Open.** `deploy/exercise.sh` is good practice |

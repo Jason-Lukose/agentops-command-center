@@ -318,7 +318,7 @@ install_test() {
     fail "a pod runs an image without a digest"
   k port-forward service/agentops-web 3188:80 >/dev/null 2>&1 &
   forward=$!
-  for _ in $(seq 60); do curl -sf http://127.0.0.1:3188/api/health/ready >/dev/null && break; sleep 0.5; done
+  for _ in $(seq 60); do curl -sf http://127.0.0.1:3188/api/health/ready | grep -q '"status":"ok"' && break; sleep 0.5; done
   app/scripts/drive-workflow.sh http://127.0.0.1:3188/api || fail "workflow on the released chart"
   echo "ok: the published chart installs by digest and runs a workflow"
 }
