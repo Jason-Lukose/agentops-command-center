@@ -24,6 +24,7 @@ keda=2.21.2
 
 k -n agentops get deployment agentops-worker >/dev/null || { echo "Run deploy/kind-up.sh first" >&2; exit 1; }
 
+# 20 minutes, because a stalled image download is only retried after 5.
 step "installing kube-prometheus-stack $prometheus_stack"
 k create namespace monitoring --dry-run=client -o yaml | k apply -f - >/dev/null
 # Generated once, kept in the ignored .local directory, never printed.
@@ -33,11 +34,11 @@ if ! k -n monitoring get secret grafana-admin >/dev/null 2>&1; then
     --from-literal=user=admin --from-file=password=.local/grafana-password >/dev/null
 fi
 h upgrade --install monitoring kube-prometheus-stack --repo https://prometheus-community.github.io/helm-charts \
-  --version $prometheus_stack -n monitoring -f monitoring/kube-prometheus-stack.yaml --wait --timeout 10m >/dev/null
+  --version $prometheus_stack -n monitoring -f monitoring/kube-prometheus-stack.yaml --wait --timeout 20m >/dev/null
 
 step "installing KEDA $keda"
 h upgrade --install keda keda --repo https://kedacore.github.io/charts --version $keda \
-  -n keda --create-namespace -f monitoring/keda.yaml --wait --timeout 10m >/dev/null
+  -n keda --create-namespace -f monitoring/keda.yaml --wait --timeout 20m >/dev/null
 
 # Makes a second owner of spec.replicas with the value it already has, so that
 # the field stays when the chart stops setting it.
