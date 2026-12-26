@@ -1,7 +1,7 @@
 # PLAN: AgentOps on Kubernetes
 
 Source: `PROJECT_REQUIREMENTS.md`, "Rules for every project" and Project 2.
-Status: **Milestones 1 and 2 built, CI green, pull requests open. Milestone 3 built on 2026-12-25 and passing locally, waiting for review.** The design quizzes are deferred to the end, also at Jason's request.
+Status: **Milestones 1 to 3 built, CI green, pull requests open. Milestones 4 and 5 in progress since 2026-12-26.** The design quizzes are deferred to the end, also at Jason's request.
 Researched 2026-12-25.
 
 ## Decisions made by Jason (2026-12-25)

@@ -144,6 +144,39 @@ kubectl -n agentops get gateway agentops
 
 Every pod should be `Running` and ready, and `agentops-migrate` should be `Completed`. Point your hostname's DNS at the gateway's address, open the site, and choose **Run demo workflow**. The run stops for your approval, then succeeds.
 
+## Monitoring and autoscaling
+
+Both are optional and off by default. To try them on the local cluster, run `deploy/monitoring-up.sh`.
+
+**Monitoring** needs Prometheus Operator, for example from kube-prometheus-stack, and kube-state-metrics. Add this to `my-values.yaml` and upgrade:
+
+```yaml
+monitoring:
+  enabled: true
+  labels: { release: monitoring } # whatever label your operator selects on
+```
+
+You get a Grafana dashboard and seven alerts. Each alert links to its entry in [RUNBOOK.md](RUNBOOK.md). Sending alerts to a person is up to your Alertmanager.
+
+**Autoscaling** needs KEDA 2.x. On a **running** release, first hand over the current worker count, or Kubernetes drops to one worker until KEDA reacts:
+
+```bash
+WORKERS=$(kubectl -n agentops get deployment agentops-worker -o jsonpath='{.spec.replicas}')
+printf '{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"agentops-worker"},"spec":{"replicas":%s}}' "$WORKERS" \
+  | kubectl -n agentops apply --server-side --field-manager=agentops-handover -f -
+```
+
+Then add this and upgrade:
+
+```yaml
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+```
+
+To turn autoscaling off again, set `enabled: false` and add `--force-conflicts` to that one upgrade.
+
 ## If something goes wrong
 
 | What you see | Likely cause |
@@ -161,3 +194,4 @@ Every pod should be `Running` and ready, and `agentops-migrate` should be `Compl
 - **Stopping a worker** can take up to 75 seconds. It finishes the current step and hands the run to another worker.
 - **Uninstalling** with `helm uninstall agentops -n agentops` keeps the database volumes. Deleting the volume claims erases the data for good.
 - **Upgrades, rollbacks, and backups:** see [OPERATIONS.md](OPERATIONS.md).
+- **Something broke later:** see [RUNBOOK.md](RUNBOOK.md).
